@@ -1,0 +1,10 @@
+bin/
+obj/
+packages/
+*.user
+*.suo
+.vs/
+*.dll
+*.pdb
+*.cache
+node_modules/

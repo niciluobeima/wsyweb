@@ -1,0 +1,368 @@
+@using Wsy.Common.DtoModel
+@using Wsy.Common.Result
+@{
+    ViewBag.Title = "报警管理";
+    var query = ViewBag.Query as AlarmQuery ?? new AlarmQuery();
+    var devices = ViewBag.Devices as List<DeviceListView> ?? new List<DeviceListView>();
+    var types = ViewBag.Types as List<Wsy.Domain.Entitys.Monitor.MON_Type> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
+    var data = ViewBag.Data as PagedResult<AlarmListView> ?? new PagedResult<AlarmListView>();
+    bool canHandle = Can("alarm:handle");
+    bool canExport = Can("alarm:export");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div style="flex:0 0 200px;">
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">设备</label>
+                <select class="form-select form-select-sm" id="filterDevice">
+                    <option value="">全部设备</option>
+                    @foreach (var device in devices)
+                    {
+                        <option value="@device.Id" @(query.DeviceId == device.Id ? "selected" : "")>@device.DeviceName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">指标</label>
+                <select class="form-select form-select-sm" id="filterType">
+                    <option value="">全部指标</option>
+                    @foreach (var type in types)
+                    {
+                        <option value="@type.Id" @(query.MonTypeId == type.Id ? "selected" : "")>@type.TypeName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">状态</label>
+                <select class="form-select form-select-sm" id="filterStatus">
+                    <option value="">全部</option>
+                    <option value="0" @(query.Status == 0 ? "selected" : "")>未处理</option>
+                    <option value="1" @(query.Status == 1 ? "selected" : "")>已处理</option>
+                    <option value="2" @(query.Status == 2 ? "selected" : "")>已忽略</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">级别</label>
+                <select class="form-select form-select-sm" id="filterLevel">
+                    <option value="">全部</option>
+                    <option value="1" @(query.AlarmLevel == 1 ? "selected" : "")>提示</option>
+                    <option value="2" @(query.AlarmLevel == 2 ? "selected" : "")>警告</option>
+                    <option value="3" @(query.AlarmLevel == 3 ? "selected" : "")>严重</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">开始时间</label>
+                <input type="date" class="form-control form-control-sm" id="filterBegin" value="@(query.BeginTime.HasValue ? query.BeginTime.Value.ToString("yyyy-MM-dd") : "")" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">结束时间</label>
+                <input type="date" class="form-control form-control-sm" id="filterEnd" value="@(query.EndTime.HasValue ? query.EndTime.Value.ToString("yyyy-MM-dd") : "")" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnSearch"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-bell"></i>报警记录</h3>
+        <div class="d-flex gap-2 align-items-center">
+            <span style="font-size:12.5px;color:#94a3b8;">共 @data.Total 条</span>
+            @if (canExport)
+            {
+                <button class="btn btn-sm btn-outline-success" id="btnExport"><i class="bi bi-file-earmark-excel me-1"></i>导出 Excel</button>
+            }
+            @if (canHandle)
+            {
+                <button class="btn btn-sm btn-outline-success" id="btnBatchDone"><i class="bi bi-check2-all me-1"></i>批量标记已处理</button>
+                <button class="btn btn-sm btn-outline-secondary" id="btnBatchIgnore"><i class="bi bi-slash-circle me-1"></i>批量忽略</button>
+            }
+        </div>
+    </div>
+    <div class="wsy-card-body p-0">
+        <div id="tableWrap">
+            @if (data.Items.Count == 0)
+            {
+                <div class="wsy-empty"><i class="bi bi-check2-circle"></i>没有符合条件的报警</div>
+            }
+            else
+            {
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            @if (canHandle)
+                            {
+                                <th style="width:36px;"><input type="checkbox" class="form-check-input" id="checkAll" /></th>
+                            }
+                            <th style="width:56px;">级别</th>
+                            <th>报警时间</th>
+                            <th>设备</th>
+                            <th>指标</th>
+                            <th>报警内容</th>
+                            <th>状态</th>
+                            <th>处理人</th>
+                            @if (canHandle)
+                            {
+                                <th style="width:130px;">操作</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in data.Items)
+                        {
+                            <tr data-id="@item.Id">
+                                @if (canHandle)
+                                {
+                                    <td>
+                                        @if (item.Status == 0)
+                                        {
+                                            <input type="checkbox" class="form-check-input row-check" value="@item.Id" />
+                                        }
+                                    </td>
+                                }
+                                <td>
+                                    @if (item.AlarmLevel == 3)
+                                    {
+                                        <span class="wsy-tag red">严重</span>
+                                    }
+                                    else if (item.AlarmLevel == 2)
+                                    {
+                                        <span class="wsy-tag amber">警告</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag blue">提示</span>
+                                    }
+                                </td>
+                                <td style="white-space:nowrap;color:#6b7280;">@item.AlarmTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td>
+                                    <div>@item.DeviceName</div>
+                                    <div style="font-size:11.5px;color:#94a3b8;">@item.DeviceNo @(string.IsNullOrEmpty(item.AreaName) ? "" : "· " + item.AreaName)</div>
+                                </td>
+                                <td>@item.TypeName</td>
+                                <td>@item.AlarmContent</td>
+                                <td>
+                                    @if (item.Status == 0)
+                                    {
+                                        <span class="wsy-tag red">未处理</span>
+                                    }
+                                    else if (item.Status == 1)
+                                    {
+                                        <span class="wsy-tag green">已处理</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag gray">已忽略</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.Status == 0)
+                                    {
+                                        <span style="color:#cbd5e1;">—</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@item.HandleUserName</span>
+                                        <span style="font-size:11.5px;color:#94a3b8;">@(item.HandleTime.HasValue ? item.HandleTime.Value.ToString("MM-dd HH:mm") : "")</span>
+                                    }
+                                </td>
+                                @if (canHandle)
+                                {
+                                    <td>
+                                        @if (item.Status == 0)
+                                        {
+                                            <button class="wsy-link-btn btn-handle" data-id="@item.Id" data-status="1">处理</button>
+                                            <button class="wsy-link-btn btn-handle" data-id="@item.Id" data-status="2">忽略</button>
+                                        }
+                                        else if (!string.IsNullOrEmpty(item.HandleRemark))
+                                        {
+                                            <span style="font-size:12px;color:#94a3b8;" title="@item.HandleRemark">
+                                                @(item.HandleRemark.Length > 10 ? item.HandleRemark.Substring(0, 10) + "…" : item.HandleRemark)
+                                            </span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        <div class="wsy-pager">
+            <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页，共 @data.Total 条</span>
+            <div class="wsy-pager-btns" id="pagerBtns">
+                <button @(data.PageIndex <= 1 ? "disabled" : "") data-page="@(data.PageIndex - 1)">上一页</button>
+                @{
+                    int startPage = Math.Max(1, data.PageIndex - 2);
+                    int endPage = Math.Min(Math.Max(data.PageCount, 1), startPage + 4);
+                    for (int i = startPage; i <= endPage; i++)
+                    {
+                        <button class="@(i == data.PageIndex ? "active" : "")" data-page="@i">@i</button>
+                    }
+                }
+                <button @(data.PageIndex >= data.PageCount ? "disabled" : "") data-page="@(data.PageIndex + 1)">下一页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 处理弹窗 -->
+<div class="modal fade" id="handleModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="handleTitle">处理报警</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="handleId" />
+                <input type="hidden" id="handleStatus" />
+                <div class="mb-2" style="font-size:13px;color:#64748b;">
+                    处理意见会记入操作日志，便于事后追溯。
+                </div>
+                <textarea class="form-control" id="handleRemark" rows="3" placeholder="例如：已到现场检查，为设备校准偏差 / 已通知维修"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary btn-sm" id="btnConfirmHandle">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var canHandle = @(canHandle ? "true" : "false");
+            var modalEl = document.getElementById('handleModal');
+            var modal = canHandle ? new bootstrap.Modal(modalEl) : null;
+
+            function buildQuery(page) {
+                return {
+                    deviceId: document.getElementById('filterDevice').value,
+                    monTypeId: document.getElementById('filterType').value,
+                    status: document.getElementById('filterStatus').value,
+                    alarmLevel: document.getElementById('filterLevel').value,
+                    beginTime: document.getElementById('filterBegin').value,
+                    endTime: document.getElementById('filterEnd').value,
+                    pageIndex: page || 1,
+                    pageSize: 20
+                };
+            }
+
+            document.getElementById('btnSearch').addEventListener('click', function () {
+                var q = buildQuery(1);
+                var params = [];
+                for (var k in q) {
+                    if (q[k] !== '' && q[k] !== null && q[k] !== undefined) {
+                        params.push(encodeURIComponent(k) + '=' + encodeURIComponent(q[k]));
+                    }
+                }
+                window.location.href = '/Alarm/Index?' + params.join('&');
+            });
+
+            var pagerBtns = document.getElementById('pagerBtns');
+            if (pagerBtns) {
+                pagerBtns.addEventListener('click', function (e) {
+                    var btn = e.target.closest('button[data-page]');
+                    if (!btn || btn.disabled) return;
+
+                    var q = buildQuery(parseInt(btn.getAttribute('data-page'), 10));
+                    var params = [];
+                    for (var k in q) {
+                        if (q[k] !== '' && q[k] !== null && q[k] !== undefined) {
+                            params.push(encodeURIComponent(k) + '=' + encodeURIComponent(q[k]));
+                        }
+                    }
+                    window.location.href = '/Alarm/Index?' + params.join('&');
+                });
+            }
+
+            var exportBtn = document.getElementById('btnExport');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', function () {
+                    var q = buildQuery(1);
+                    delete q.pageIndex;
+                    delete q.pageSize;
+
+                    var params = [];
+                    for (var k in q) {
+                        if (q[k] !== '' && q[k] !== null && q[k] !== undefined) {
+                            params.push(encodeURIComponent(k) + '=' + encodeURIComponent(q[k]));
+                        }
+                    }
+                    window.location.href = '/Alarm/Export?' + params.join('&');
+                });
+            }
+
+            if (!canHandle) return;
+
+            // 单条处理
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('.btn-handle');
+                if (!btn) return;
+
+                var status = parseInt(btn.getAttribute('data-status'), 10);
+                document.getElementById('handleId').value = btn.getAttribute('data-id');
+                document.getElementById('handleStatus').value = status;
+                document.getElementById('handleTitle').textContent = status === 1 ? '标记为已处理' : '忽略该报警';
+                document.getElementById('handleRemark').value = '';
+                modal.show();
+            });
+
+            document.getElementById('btnConfirmHandle').addEventListener('click', function () {
+                var id = document.getElementById('handleId').value;
+                var status = document.getElementById('handleStatus').value;
+                var remark = document.getElementById('handleRemark').value.trim();
+
+                wsy.post('/Alarm/Handle', { id: id, status: status, remark: remark }).then(function (res) {
+                    if (res.code === 0) {
+                        wsy.ok(res.message);
+                        setTimeout(function () { window.location.reload(); }, 500);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                });
+            });
+
+            // 全选
+            var checkAll = document.getElementById('checkAll');
+            if (checkAll) {
+                checkAll.addEventListener('change', function () {
+                    var checks = document.querySelectorAll('.row-check');
+                    for (var i = 0; i < checks.length; i++) checks[i].checked = checkAll.checked;
+                });
+            }
+
+            function selectedIds() {
+                var checks = document.querySelectorAll('.row-check:checked');
+                var ids = [];
+                for (var i = 0; i < checks.length; i++) ids.push(checks[i].value);
+                return ids.join(',');
+            }
+
+            function batch(status) {
+                var ids = selectedIds();
+                if (!ids) { wsy.error('请先勾选要处理的报警'); return; }
+
+                if (!window.confirm('确定批量' + (status === 1 ? '标记为已处理' : '忽略') + '选中的报警吗？')) return;
+
+                wsy.post('/Alarm/BatchHandle', { ids: ids, status: status, remark: '批量处理' }).then(function (res) {
+                    if (res.code === 0) {
+                        wsy.ok(res.message);
+                        setTimeout(function () { window.location.reload(); }, 500);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                });
+            }
+
+            document.getElementById('btnBatchDone').addEventListener('click', function () { batch(1); });
+            document.getElementById('btnBatchIgnore').addEventListener('click', function () { batch(2); });
+        })();
+    </script>
+}

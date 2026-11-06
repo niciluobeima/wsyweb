@@ -1,0 +1,119 @@
+<view class="page">
+
+  <!-- 未登录：登录表单 -->
+  <block wx:if="{{!loggedIn}}">
+    <view class="card" style="margin-top:40rpx;">
+      <view style="text-align:center;margin-bottom:36rpx;">
+        <view style="font-size:36rpx;font-weight:700;color:#2563eb;">环境监测</view>
+        <view style="font-size:24rpx;color:#94a3b8;margin-top:8rpx;">使用后台账号登录</view>
+      </view>
+
+      <view class="form-item">
+        <text class="form-label">账号</text>
+        <input class="form-input" placeholder="请输入后台登录账号"
+               value="{{userName}}" bindinput="onUserNameInput" />
+      </view>
+
+      <view class="form-item">
+        <text class="form-label">密码</text>
+        <input class="form-input" placeholder="请输入密码" password
+               value="{{password}}" bindinput="onPasswordInput" />
+      </view>
+
+      <button class="btn-primary" bindtap="onLogin" disabled="{{submitting}}">
+        {{submitting ? '登录中...' : '登 录'}}
+      </button>
+
+      <view style="margin-top:24rpx;font-size:22rpx;color:#94a3b8;line-height:1.8;text-align:center;">
+        首次登录会自动把当前微信绑定到该账号，之后打开无需再输密码
+      </view>
+    </view>
+
+    <view class="card">
+      <view style="font-size:24rpx;color:#94a3b8;line-height:1.9;">
+        <view>· 账号由系统管理员在后台「系统设置 - 用户管理」中创建</view>
+        <view>· 服务端状态：{{serverInfo || '检测中...'}}</view>
+      </view>
+
+      <!-- 首次使用时如果连不上，先在这里把地址改对 -->
+      <view style="margin-top:28rpx;padding-top:24rpx;border-top:1rpx solid #e2e8f0;">
+        <text class="form-label">服务地址</text>
+        <input class="form-input" placeholder="http://192.168.1.10:8899"
+               value="{{apiBase}}" bindinput="onApiBaseInput" />
+        <button class="btn-primary" style="margin-top:20rpx;" bindtap="onSaveApiBase">保存并重试连接</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 已登录 -->
+  <block wx:else>
+    <view class="card" style="display:flex;align-items:center;">
+      <view style="width:92rpx;height:92rpx;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;font-size:36rpx;color:#2563eb;font-weight:700;margin-right:24rpx;">
+        {{userInfo.realName ? userInfo.realName[0] : '用'}}
+      </view>
+      <view style="flex:1;">
+        <view style="font-size:32rpx;font-weight:600;">{{userInfo.realName || '未命名用户'}}</view>
+        <view style="font-size:24rpx;margin-top:8rpx;display:flex;align-items:center;flex-wrap:wrap;">
+          <text wx:if="{{userInfo.alertLevelName}}"
+                class="tag tag-blue">{{userInfo.alertLevelName}}</text>
+          <text wx:else class="tag tag-gray">未设报警层级</text>
+          <text style="color:#94a3b8;margin-left:12rpx;">
+            {{userInfo.alertLevelName ? ('第 ' + userInfo.alertLevelSort + ' 级 · 报警按层级推送') : '收不到报警推送'}}
+          </text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head" style="margin-bottom:16rpx;">
+        <text class="card-title">报警通知</text>
+      </view>
+
+      <view style="font-size:24rpx;color:#64748b;line-height:1.8;margin-bottom:24rpx;">
+        开启后，设备报警会通过微信「服务通知」推送到手机。
+        微信一次性订阅每授权一次可接收一条，收到后可再次点击开启。
+      </view>
+
+      <button class="btn-primary" bindtap="onSubscribe">开启报警通知</button>
+
+      <view style="margin-top:18rpx;font-size:22rpx;color:#94a3b8;line-height:1.7;">
+        服务端状态：{{serverInfo || '检测中...'}}
+      </view>
+    </view>
+
+    <!-- 服务地址：厂内体验版换网段时在这里改，不用重新上传代码 -->
+    <view class="card">
+      <view class="card-head" style="margin-bottom:16rpx;">
+        <text class="card-title">服务地址</text>
+      </view>
+
+      <view style="font-size:24rpx;color:#64748b;line-height:1.8;margin-bottom:20rpx;">
+        厂内体验版填服务器内网地址（如 http://192.168.1.10:8899），
+        手机连同一 WiFi，并在微信里开启「开发调试」。正式版填 https 域名。
+      </view>
+
+      <view class="form-item">
+        <input class="form-input" placeholder="http://192.168.1.10:8899"
+               value="{{apiBase}}" bindinput="onApiBaseInput" />
+      </view>
+
+      <view style="display:flex;margin-top:8rpx;">
+        <button class="btn-primary" style="flex:1;margin-right:16rpx;" bindtap="onSaveApiBase">保存地址</button>
+        <button style="flex:1;background:#f1f5f9;color:#475569;border-radius:12rpx;font-size:28rpx;"
+                bindtap="onResetApiBase">恢复默认</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head" style="margin-bottom:0;">
+        <text class="card-title">账号</text>
+        <text style="font-size:24rpx;color:#94a3b8;">ID {{userInfo.userId}}</text>
+      </view>
+    </view>
+
+    <view class="card" bindtap="onLogout" style="text-align:center;">
+      <text style="color:#dc2626;font-size:28rpx;">退出登录</text>
+    </view>
+  </block>
+
+</view>

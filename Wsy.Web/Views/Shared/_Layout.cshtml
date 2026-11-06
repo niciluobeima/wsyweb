@@ -1,0 +1,136 @@
+@using Wsy.Web.Helper
+@{
+    var menus = ViewBag.Menus as List<MenuNode> ?? new List<MenuNode>();
+    var currentUser = ViewBag.CurrentUser as Wsy.Common.DtoModel.LoginUserContext;
+    var company = ViewBag.Company as Wsy.Domain.Entitys.System.SYS_Company;
+    int unhandled = ViewBag.UnhandledAlarmCount == null ? 0 : (int)ViewBag.UnhandledAlarmCount;
+    string userName = ViewBag.CurrentUserName as string;
+    string title = ViewBag.Title as string;
+    if (string.IsNullOrEmpty(title)) { title = "环境监测系统"; }
+
+    // 需要「整页固定、只让内容区滚动」的页面在这里挂 body class。
+    // 放在 body 标签处按路由判断，比 ViewBag 可靠：布局先于视图执行，ViewBag 那时还是空的。
+    // 登录页 Layout=null 不经过这里，不受影响。
+    string controllerName = (ViewContext.RouteData.Values["controller"] as string) ?? "";
+    string actionName = (ViewContext.RouteData.Values["action"] as string) ?? "";
+    string bodyClass = "page-fixed-list";
+    if (controllerName == "Home" && actionName == "Index") { bodyClass += " page-home"; }
+
+    // 以下是纯表单 / 卡片类页面，没有需要内部滚动的长列表，保持整页滚动更自然
+    string[] plainPages =
+    {
+        "DeviceType:Index",   // 设备型号
+        "MonType:Index",      // 监测类型
+        "Area:Index",         // 区域管理
+        "System:Users",       // 用户管理
+        "System:Roles",       // 角色权限
+        "System:Company"      // 企业信息
+    };
+    if (System.Array.IndexOf(plainPages, controllerName + ":" + actionName) >= 0) { bodyClass = ""; }
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@title - @(company != null ? company.ShortName : "环境监测")</title>
+    <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/Content/lib/icons/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/Content/css/site.css?v=@(System.IO.File.GetLastWriteTime(Server.MapPath("~/Content/css/site.css")).Ticks)" rel="stylesheet" />
+</head>
+<body class="@bodyClass">
+    <div class="wsy-app">
+        <!-- 左侧导航 -->
+        <aside class="wsy-sidebar" id="sidebar">
+            <div class="wsy-logo">
+                @if (company != null && !string.IsNullOrEmpty(company.Logo))
+                {
+                    <img src="@company.Logo" alt="logo" style="height:26px;width:auto;object-fit:contain;" />
+                }
+                else
+                {
+                    <i class="bi bi-activity"></i>
+                }
+                <span>@(company != null && !string.IsNullOrEmpty(company.ShortName) ? company.ShortName : "环境监测")</span>
+            </div>
+
+            <nav class="wsy-nav">
+                @foreach (var node in menus)
+                {
+                    if (node.Children.Count == 0)
+                    {
+                        <a class="wsy-nav-item @(node.IsActive ? "active" : "")" href="@node.Menu.Url">
+                            <i class="bi @(string.IsNullOrEmpty(node.Menu.Icon) ? "bi-dot" : node.Menu.Icon)"></i>
+                            <span>@node.Menu.MenuName</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="wsy-nav-group">
+                            <div class="wsy-nav-title">
+                                <i class="bi @(string.IsNullOrEmpty(node.Menu.Icon) ? "bi-dot" : node.Menu.Icon)"></i>
+                                <span>@node.Menu.MenuName</span>
+                            </div>
+                            @foreach (var child in node.Children)
+                            {
+                                <a class="wsy-nav-item sub @(child.IsActive ? "active" : "")" href="@child.Menu.Url">
+                                    <span>@child.Menu.MenuName</span>
+                                </a>
+                            }
+                        </div>
+                    }
+                }
+            </nav>
+
+            <div class="wsy-sidebar-footer">
+                <span>v1.0</span>
+            </div>
+        </aside>
+
+        <!-- 右侧主区 -->
+        <div class="wsy-main">
+            <header class="wsy-header">
+                <div class="wsy-header-left">
+                    <button type="button" class="wsy-icon-btn" id="sidebarToggle" title="收起/展开菜单">
+                        <i class="bi bi-list"></i>
+                    </button>
+                    <h1 class="wsy-page-title">@title</h1>
+                </div>
+
+                <div class="wsy-header-right">
+                    <a href="/Alarm/Index" class="wsy-icon-btn" title="未处理报警">
+                        <i class="bi bi-bell"></i>
+                        @if (unhandled > 0)
+                        {
+                            <span class="wsy-badge">@(unhandled > 99 ? "99+" : unhandled.ToString())</span>
+                        }
+                    </a>
+
+                    <div class="dropdown">
+                        <button class="wsy-user-btn" type="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle"></i>
+                            <span>@userName</span>
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="/Account/ChangePassword"><i class="bi bi-key me-2"></i>修改密码</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><a class="dropdown-item text-danger" href="/Account/Logout"><i class="bi bi-box-arrow-right me-2"></i>退出登录</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <main class="wsy-content">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <div class="wsy-toast" id="wsyToast"></div>
+
+    <script src="~/Content/lib/bootstrap.bundle.min.js"></script>
+    <script src="~/Content/js/site.js"></script>
+    @RenderSection("scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+
+  "Urls": "http://0.0.0.0:8899",
+
+  "ConnectionStrings": {
+    "WsyDb": "Data Source=.;Initial Catalog=WsyDb;Integrated Security=True;MultipleActiveResultSets=True;TrustServerCertificate=True"
+  },
+
+  "Collect": {
+    "OnlineThresholdSeconds": 120,
+    "AlarmSuppressMinutes": 10,
+    "SaveIntervalSeconds": 0
+  },
+
+  "DtMapping": {},
+
+  "Jwt": {
+    "Issuer": "Wsy.Api",
+    "Audience": "Wsy.MiniProgram",
+    "Secret": "wsy-mini-2026-change-this-secret-please-use-32-chars-min",
+    "ExpireDays": 7
+  },
+
+  "MiniProgram": {
+    "AppId": "",
+    "AppSecret": "",
+    "SubscribeTemplateId": "",
+    "AlarmPage": "pages/alarm/detail"
+  }
+}

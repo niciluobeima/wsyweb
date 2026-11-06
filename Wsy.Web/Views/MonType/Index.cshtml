@@ -1,0 +1,292 @@
+@{
+    ViewBag.Title = "监测类型";
+    var data = ViewBag.Data as List<Wsy.Domain.Entitys.Monitor.MON_Type> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
+    bool canAdd = Can("montype:add");
+    bool canEdit = Can("montype:edit");
+    bool canDelete = Can("montype:delete");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-thermometer-half"></i>监测类型字典</h3>
+        <div class="d-flex gap-2 align-items-center">
+            <span style="font-size:12.5px;color:#94a3b8;">这里定义的指标，建设备型号时才能勾选</span>
+            @if (canAdd)
+            {
+                <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增类型</button>
+            }
+        </div>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (data.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>还没有监测类型</div>
+        }
+        else
+        {
+            <div style="overflow-x:auto;">
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            <th>排序</th>
+                            <th>类型名称</th>
+                            <th>编码</th>
+                            <th>单位</th>
+                            <th>数据类型</th>
+                            <th>小数位</th>
+                            <th>默认范围</th>
+                            <th>状态</th>
+                            <th style="width:110px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in data)
+                        {
+                            <tr>
+                                <td style="color:#94a3b8;">@item.Sort</td>
+                                <td>
+                                    <strong>@item.TypeName</strong>
+                                    @if (!string.IsNullOrEmpty(item.Remark))
+                                    {
+                                        <div style="font-size:11.5px;color:#94a3b8;">@item.Remark</div>
+                                    }
+                                </td>
+                                <td><code style="color:#2563eb;">@item.TypeCode</code></td>
+                                <td>@item.Unit</td>
+                                <td>@(item.DataType == 1 ? "数值" : "开关量")</td>
+                                <td>@item.DecimalDigits</td>
+                                <td style="font-size:12.5px;color:#475569;">
+                                    @(item.DefaultMin.HasValue ? item.DefaultMin.Value.ToString("F" + item.DecimalDigits) : "—")
+                                    ~
+                                    @(item.DefaultMax.HasValue ? item.DefaultMax.Value.ToString("F" + item.DecimalDigits) : "—")
+                                </td>
+                                <td>
+                                    @if (item.Status == 1)
+                                    {
+                                        <span class="wsy-tag blue">启用</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag gray">停用</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (canEdit)
+                                    {
+                                        <button class="wsy-link-btn btn-edit" data-id="@item.Id">编辑</button>
+                                    }
+                                    @if (canDelete)
+                                    {
+                                        <button class="wsy-link-btn danger btn-del" data-id="@item.Id" data-name="@item.TypeName">删除</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="typeModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="typeModalTitle">新增监测类型</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="typeId" value="0" />
+
+                <div class="row">
+                    <div class="col-6">
+                        <div class="mb-3">
+                            <label class="form-label"><span style="color:#dc2626;">*</span> 类型名称</label>
+                            <input type="text" class="form-control" id="typeName" maxlength="50" placeholder="例如：氨气" />
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="mb-3">
+                            <label class="form-label"><span style="color:#dc2626;">*</span> 类型编码</label>
+                            <input type="text" class="form-control" id="typeCode" maxlength="30" placeholder="如 nh3（建好后不可改）" />
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="mb-3">
+                            <label class="form-label">单位</label>
+                            <input type="text" class="form-control" id="unit" maxlength="20" placeholder="如 ppm" />
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="mb-3">
+                            <label class="form-label">数据类型</label>
+                            <select class="form-select" id="dataType">
+                                <option value="1">数值</option>
+                                <option value="2">开关量</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">小数位</label>
+                            <select class="form-select" id="decimalDigits">
+                                <option value="0">0</option>
+                                <option value="1" selected>1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">默认下限</label>
+                            <input type="number" step="0.001" class="form-control" id="defaultMin" placeholder="可留空" />
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">默认上限</label>
+                            <input type="number" step="0.001" class="form-control" id="defaultMax" placeholder="可留空" />
+                        </div>
+                    </div>
+                    <div class="col-8">
+                        <div class="mb-3">
+                            <label class="form-label">图标（Bootstrap Icons 类名）</label>
+                            <input type="text" class="form-control" id="icon" maxlength="50" placeholder="bi-thermometer-half" />
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">排序</label>
+                            <input type="number" class="form-control" id="sort" value="0" />
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" id="status">
+                                <option value="1">启用</option>
+                                <option value="0">停用</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-8">
+                        <div class="mb-3">
+                            <label class="form-label">备注</label>
+                            <input type="text" class="form-control" id="remark" maxlength="300" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary btn-sm" id="btnSave">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var modal = new bootstrap.Modal(document.getElementById('typeModal'));
+
+            var addBtn = document.getElementById('btnAdd');
+            if (addBtn) {
+                addBtn.addEventListener('click', function () {
+                    document.getElementById('typeId').value = '0';
+                    document.getElementById('typeName').value = '';
+                    document.getElementById('typeCode').value = '';
+                    document.getElementById('typeCode').disabled = false;
+                    document.getElementById('unit').value = '';
+                    document.getElementById('dataType').value = '1';
+                    document.getElementById('decimalDigits').value = '1';
+                    document.getElementById('defaultMin').value = '';
+                    document.getElementById('defaultMax').value = '';
+                    document.getElementById('icon').value = '';
+                    document.getElementById('sort').value = '0';
+                    document.getElementById('status').value = '1';
+                    document.getElementById('remark').value = '';
+                    document.getElementById('typeModalTitle').textContent = '新增监测类型';
+                    modal.show();
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                var editBtn = e.target.closest('.btn-edit');
+                if (editBtn) {
+                    wsy.get('/MonType/Get', { id: editBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code !== 0) { wsy.error(res.message); return; }
+
+                        var d = res.data;
+                        document.getElementById('typeId').value = d.id;
+                        document.getElementById('typeName').value = d.typeName;
+                        document.getElementById('typeCode').value = d.typeCode;
+                        document.getElementById('typeCode').disabled = true;
+                        document.getElementById('unit').value = d.unit || '';
+                        document.getElementById('dataType').value = d.dataType;
+                        document.getElementById('decimalDigits').value = d.decimalDigits;
+                        document.getElementById('defaultMin').value = d.defaultMin === null ? '' : d.defaultMin;
+                        document.getElementById('defaultMax').value = d.defaultMax === null ? '' : d.defaultMax;
+                        document.getElementById('icon').value = d.icon || '';
+                        document.getElementById('sort').value = d.sort;
+                        document.getElementById('status').value = d.status;
+                        document.getElementById('remark').value = d.remark || '';
+                        document.getElementById('typeModalTitle').textContent = '编辑监测类型';
+                        modal.show();
+                    });
+                    return;
+                }
+
+                var delBtn = e.target.closest('.btn-del');
+                if (delBtn) {
+                    if (!window.confirm('确定删除监测类型「' + delBtn.getAttribute('data-name') + '」吗？')) return;
+
+                    wsy.post('/MonType/Delete', { id: delBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code === 0) {
+                            wsy.ok(res.message);
+                            setTimeout(function () { window.location.reload(); }, 500);
+                        } else {
+                            wsy.error(res.message);
+                        }
+                    });
+                }
+            });
+
+            document.getElementById('btnSave').addEventListener('click', function () {
+                var typeName = document.getElementById('typeName').value.trim();
+                var typeCode = document.getElementById('typeCode').value.trim();
+
+                if (!typeName) { wsy.error('请填写类型名称'); return; }
+                if (!typeCode) { wsy.error('请填写类型编码'); return; }
+
+                var btn = this;
+                btn.disabled = true;
+
+                wsy.post('/MonType/Save', {
+                    Id: document.getElementById('typeId').value,
+                    TypeName: typeName,
+                    TypeCode: typeCode,
+                    Unit: document.getElementById('unit').value.trim(),
+                    DataType: document.getElementById('dataType').value,
+                    DecimalDigits: document.getElementById('decimalDigits').value,
+                    DefaultMin: document.getElementById('defaultMin').value,
+                    DefaultMax: document.getElementById('defaultMax').value,
+                    Icon: document.getElementById('icon').value.trim(),
+                    Sort: document.getElementById('sort').value,
+                    Status: document.getElementById('status').value,
+                    Remark: document.getElementById('remark').value.trim()
+                }).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) {
+                        wsy.ok('保存成功');
+                        setTimeout(function () { window.location.reload(); }, 500);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () { btn.disabled = false; });
+            });
+        })();
+    </script>
+}

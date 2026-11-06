@@ -1,0 +1,28 @@
+[
+  {
+    "Name": "后台 + 接口 + 定时任务",
+    "Projects": [
+      {
+        "Path": "Wsy.Web\\Wsy.Web.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Wsy.Api\\Wsy.Api.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Wsy.Job\\Wsy.Job.csproj",
+        "Action": "Start"
+      }
+    ]
+  },
+  {
+    "Name": "只启动后台",
+    "Projects": [
+      {
+        "Path": "Wsy.Web\\Wsy.Web.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

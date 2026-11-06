@@ -1,0 +1,244 @@
+@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "首页概览";
+    var stat = ViewBag.Stat as OverviewStatView ?? new OverviewStatView();
+    var realtime = ViewBag.Realtime as List<DeviceRealtimeView> ?? new List<DeviceRealtimeView>();
+    var alarms = ViewBag.RecentAlarms as List<AlarmListView> ?? new List<AlarmListView>();
+}
+
+<div class="wsy-stat-grid">
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon blue"><i class="bi bi-cpu"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value" id="statDeviceTotal">@stat.DeviceTotal</div>
+            <div class="wsy-stat-label">设备总数</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon green"><i class="bi bi-wifi"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value"><span id="statOnline">@stat.DeviceOnline</span><span style="font-size:14px;color:#6b7280;font-weight:400;"> / @stat.OnlineRate%</span></div>
+            <div class="wsy-stat-label">在线设备</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon amber"><i class="bi bi-bell"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value" id="statAlarmToday">@stat.AlarmToday</div>
+            <div class="wsy-stat-label">今日报警</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon red"><i class="bi bi-exclamation-triangle"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value" id="statUnhandled">@stat.AlarmUnhandled</div>
+            <div class="wsy-stat-label">未处理报警</div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-broadcast"></i>实时监测</h3>
+        <div class="d-flex align-items-center gap-2">
+            <span style="font-size:12px;color:#94a3b8;">每 3 秒自动刷新</span>
+            <a href="/Data/Realtime" class="btn btn-sm btn-outline-secondary">查看全部</a>
+        </div>
+    </div>
+    <div class="wsy-card-body home-grid-body">
+        <div class="wsy-device-grid" id="realtimeGrid">
+            @if (realtime.Count == 0)
+            {
+                <div class="wsy-empty" style="grid-column:1/-1;">
+                    <i class="bi bi-inbox"></i>
+                    还没有设备，请先到「设备管理」添加
+                </div>
+            }
+            else
+            {
+                foreach (var device in realtime)
+                {
+                    <div class="wsy-device @(device.AlarmCount > 0 ? "alarm" : "") @(device.OnlineStatus == 1 ? "" : "offline")">
+                        <div class="wsy-device-head">
+                            <div style="min-width:0;">
+                                <h4 class="wsy-device-name">
+                                    <span class="wsy-dot @(device.OnlineStatus == 1 ? "online" : "offline")"></span>
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@device.DeviceName</span>
+                                </h4>
+                                <div class="wsy-device-sub">
+                                    @(string.IsNullOrEmpty(device.AreaName) ? "未分区" : device.AreaName)
+                                    @if (!string.IsNullOrEmpty(device.InstallAddress))
+                                    {
+                                        <span> · @device.InstallAddress</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-1" style="flex-shrink:0;">
+                                @if (device.AlarmCount > 0)
+                                {
+                                    <span class="wsy-tag red"><i class="bi bi-bell-fill"></i>@device.AlarmCount</span>
+                                }
+                                @if (device.OnlineStatus == 1)
+                                {
+                                    <span class="wsy-tag green">在线</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag gray">离线</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="wsy-device-body">
+                            @foreach (var item in device.Items)
+                            {
+                                <div class="wsy-metric @(item.IsAlarm ? "alarm" : "")">
+                                    <div class="wsy-metric-name">@item.TypeName</div>
+                                    <div class="wsy-metric-value">
+                                        @item.DisplayValue<span class="wsy-metric-unit">@item.Unit</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-bell"></i>最近报警</h3>
+        <a href="/Alarm/Index" class="btn btn-sm btn-outline-secondary">全部报警</a>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (alarms.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-check2-circle"></i>当前没有报警记录</div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th>时间</th>
+                        <th>设备</th>
+                        <th>指标</th>
+                        <th>报警内容</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in alarms)
+                    {
+                        <tr>
+                            <td style="white-space:nowrap;color:#6b7280;">@item.AlarmTime.ToString("MM-dd HH:mm")</td>
+                            <td>@item.DeviceName</td>
+                            <td>@item.TypeName</td>
+                            <td>@item.AlarmContent</td>
+                            <td>
+                                @if (item.Status == 0)
+                                {
+                                    <span class="wsy-tag red">未处理</span>
+                                }
+                                else if (item.Status == 1)
+                                {
+                                    <span class="wsy-tag green">已处理</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag gray">已忽略</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            // 防请求叠加：上一次还没回来就跳过本轮。
+            // 刷新间隔调小（1~3 秒）时，慢请求不叠加，否则网络一差就会越积越多。
+            var statLoading = false;
+            var cardsLoading = false;
+
+            function refreshStat() {
+                if (statLoading) return;
+                statLoading = true;
+
+                wsy.get('/Home/Stat').then(function (res) {
+                    if (res.code !== 0) return;
+                    var d = res.data;
+                    document.getElementById('statDeviceTotal').textContent = d.deviceTotal;
+                    document.getElementById('statOnline').textContent = d.deviceOnline;
+                    document.getElementById('statAlarmToday').textContent = d.alarmToday;
+                    document.getElementById('statUnhandled').textContent = d.alarmUnhandled;
+                }).catch(function () { }).then(function () { statLoading = false; });
+            }
+
+            function renderCards(list) {
+                if (!list || !list.length) return;
+
+                var html = '';
+                list.forEach(function (device) {
+                    var cls = 'wsy-device';
+                    if (device.alarmCount > 0) cls += ' alarm';
+                    if (device.onlineStatus !== 1) cls += ' offline';
+
+                    var items = '';
+                    (device.items || []).forEach(function (item) {
+                        var digits = item.decimalDigits === undefined ? 1 : item.decimalDigits;
+                        var value = (item.value === null || item.value === undefined) ? '--' : Number(item.value).toFixed(digits);
+                        items += '<div class="wsy-metric' + (item.isAlarm ? ' alarm' : '') + '">'
+                              + '<div class="wsy-metric-name">'
+                              + (item.icon ? '<i class="' + wsy.escape(item.icon) + '" style="color:#94a3b8;margin-right:4px;"></i>' : '')
+                              + wsy.escape(item.typeName) + '</div>'
+                              + '<div class="wsy-metric-value">' + value
+                              + '<span class="wsy-metric-unit">' + wsy.escape(item.unit) + '</span></div>'
+                              + '</div>';
+                    });
+
+                    // 报警数和在线状态并排显示，不再互斥，避免有报警时看不到设备是否在线
+                    var tags = '<div class="d-flex align-items-center gap-1" style="flex-shrink:0;">';
+                    if (device.alarmCount > 0) {
+                        tags += '<span class="wsy-tag red"><i class="bi bi-bell-fill"></i>' + device.alarmCount + '</span>';
+                    }
+                    tags += device.onlineStatus === 1
+                        ? '<span class="wsy-tag green">在线</span>'
+                        : '<span class="wsy-tag gray">离线</span>';
+                    tags += '</div>';
+
+                    html += '<div class="' + cls + '">'
+                         + '<div class="wsy-device-head"><div style="min-width:0;">'
+                         + '<h4 class="wsy-device-name"><span class="wsy-dot ' + (device.onlineStatus === 1 ? 'online' : 'offline') + '"></span>'
+                         + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + wsy.escape(device.deviceName) + '</span></h4>'
+                         + '<div class="wsy-device-sub">' + wsy.escape(device.areaName || '未分区')
+                         + (device.installAddress ? ' · ' + wsy.escape(device.installAddress) : '') + '</div>'
+                         + '</div>' + tags + '</div>'
+                         + '<div class="wsy-device-body">' + items + '</div></div>';
+                });
+
+                document.getElementById('realtimeGrid').innerHTML = html;
+            }
+
+            function refreshCards() {
+                if (cardsLoading) return;
+                cardsLoading = true;
+
+                wsy.get('/Home/RealtimeCards', { pageSize: 5 }).then(function (res) {
+                    if (res.code === 0) renderCards(res.data);
+                }).catch(function () { }).then(function () { cardsLoading = false; });
+            }
+
+            // 传感器 1 秒一报，3 秒刷新既有实时感，又不会给数据库太大压力
+            setInterval(function () {
+                refreshStat();
+                refreshCards();
+            }, 3000);
+        })();
+    </script>
+}

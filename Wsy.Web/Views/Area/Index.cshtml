@@ -1,0 +1,199 @@
+@{
+    ViewBag.Title = "区域管理";
+    var data = ViewBag.Data as List<Wsy.Domain.Entitys.Monitor.MON_Area> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Area>();
+    bool canAdd = Can("area:add");
+    bool canEdit = Can("area:edit");
+    bool canDelete = Can("area:delete");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-diagram-3"></i>区域 / 车间</h3>
+        @if (canAdd)
+        {
+            <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增区域</button>
+        }
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (data.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>还没有区域</div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th>排序</th>
+                        <th>区域名称</th>
+                        <th>编码</th>
+                        <th>备注</th>
+                        <th>状态</th>
+                        <th style="width:110px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in data)
+                    {
+                        <tr>
+                            <td style="color:#94a3b8;">@item.Sort</td>
+                            <td><strong>@item.AreaName</strong></td>
+                            <td><code style="color:#2563eb;">@item.AreaCode</code></td>
+                            <td style="font-size:12.5px;color:#475569;">@item.Remark</td>
+                            <td>
+                                @if (item.Status == 1)
+                                {
+                                    <span class="wsy-tag blue">启用</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag gray">停用</span>
+                                }
+                            </td>
+                            <td>
+                                @if (canEdit)
+                                {
+                                    <button class="wsy-link-btn btn-edit" data-id="@item.Id">编辑</button>
+                                }
+                                @if (canDelete)
+                                {
+                                    <button class="wsy-link-btn danger btn-del" data-id="@item.Id" data-name="@item.AreaName">删除</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="areaModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="areaModalTitle">新增区域</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="areaId" value="0" />
+                <div class="mb-3">
+                    <label class="form-label"><span style="color:#dc2626;">*</span> 区域名称</label>
+                    <input type="text" class="form-control" id="areaName" maxlength="50" placeholder="例如：一车间" />
+                </div>
+                <div class="row">
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">编码</label>
+                            <input type="text" class="form-control" id="areaCode" maxlength="30" placeholder="A" />
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">排序</label>
+                            <input type="number" class="form-control" id="sort" value="0" />
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" id="status">
+                                <option value="1">启用</option>
+                                <option value="0">停用</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">备注</label>
+                    <input type="text" class="form-control" id="remark" maxlength="300" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary btn-sm" id="btnSave">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var modal = new bootstrap.Modal(document.getElementById('areaModal'));
+
+            var addBtn = document.getElementById('btnAdd');
+            if (addBtn) {
+                addBtn.addEventListener('click', function () {
+                    document.getElementById('areaId').value = '0';
+                    document.getElementById('areaName').value = '';
+                    document.getElementById('areaCode').value = '';
+                    document.getElementById('sort').value = '0';
+                    document.getElementById('status').value = '1';
+                    document.getElementById('remark').value = '';
+                    document.getElementById('areaModalTitle').textContent = '新增区域';
+                    modal.show();
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                var editBtn = e.target.closest('.btn-edit');
+                if (editBtn) {
+                    wsy.get('/Area/Get', { id: editBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code !== 0) { wsy.error(res.message); return; }
+
+                        var d = res.data;
+                        document.getElementById('areaId').value = d.id;
+                        document.getElementById('areaName').value = d.areaName;
+                        document.getElementById('areaCode').value = d.areaCode || '';
+                        document.getElementById('sort').value = d.sort;
+                        document.getElementById('status').value = d.status;
+                        document.getElementById('remark').value = d.remark || '';
+                        document.getElementById('areaModalTitle').textContent = '编辑区域';
+                        modal.show();
+                    });
+                    return;
+                }
+
+                var delBtn = e.target.closest('.btn-del');
+                if (delBtn) {
+                    if (!window.confirm('确定删除区域「' + delBtn.getAttribute('data-name') + '」吗？')) return;
+
+                    wsy.post('/Area/Delete', { id: delBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code === 0) {
+                            wsy.ok(res.message);
+                            setTimeout(function () { window.location.reload(); }, 500);
+                        } else {
+                            wsy.error(res.message);
+                        }
+                    });
+                }
+            });
+
+            document.getElementById('btnSave').addEventListener('click', function () {
+                var areaName = document.getElementById('areaName').value.trim();
+                if (!areaName) { wsy.error('请填写区域名称'); return; }
+
+                var btn = this;
+                btn.disabled = true;
+
+                wsy.post('/Area/Save', {
+                    Id: document.getElementById('areaId').value,
+                    AreaName: areaName,
+                    AreaCode: document.getElementById('areaCode').value.trim(),
+                    Sort: document.getElementById('sort').value,
+                    Status: document.getElementById('status').value,
+                    Remark: document.getElementById('remark').value.trim()
+                }).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) {
+                        wsy.ok('保存成功');
+                        setTimeout(function () { window.location.reload(); }, 500);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () { btn.disabled = false; });
+            });
+        })();
+    </script>
+}

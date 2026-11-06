@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "报警记录",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "onReachBottomDistance": 80
+}

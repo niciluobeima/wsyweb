@@ -1,0 +1,128 @@
+@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "系统设置";
+    var stat = ViewBag.Stat as OverviewStatView ?? new OverviewStatView();
+    var logs = ViewBag.LastLogins as List<Wsy.Domain.Entitys.System.SYS_LoginLog> ?? new List<Wsy.Domain.Entitys.System.SYS_LoginLog>();
+}
+
+<div class="wsy-stat-grid">
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon blue"><i class="bi bi-people"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@ViewBag.UserCount</div>
+            <div class="wsy-stat-label">系统用户</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon green"><i class="bi bi-shield-lock"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@ViewBag.RoleCount</div>
+            <div class="wsy-stat-label">角色数量</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon amber"><i class="bi bi-cpu"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@stat.DeviceTotal</div>
+            <div class="wsy-stat-label">监测设备</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon red"><i class="bi bi-thermometer-half"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@stat.TypeTotal</div>
+            <div class="wsy-stat-label">监测类型</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-7">
+        <div class="wsy-card">
+            <div class="wsy-card-head">
+                <h3 class="wsy-card-title"><i class="bi bi-grid"></i>管理入口</h3>
+            </div>
+            <div class="wsy-card-body">
+                <div class="row g-2">
+                    <div class="col-md-4 col-6">
+                        <a href="/System/Users" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
+                            <i class="bi bi-people" style="font-size:20px;color:#2563eb;"></i>
+                            <div style="font-size:13.5px;margin-top:6px;">用户管理</div>
+                        </a>
+                    </div>
+                    <div class="col-md-4 col-6">
+                        <a href="/System/Roles" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
+                            <i class="bi bi-shield-lock" style="font-size:20px;color:#16a34a;"></i>
+                            <div style="font-size:13.5px;margin-top:6px;">角色权限</div>
+                        </a>
+                    </div>
+                    <div class="col-md-4 col-6">
+                        <a href="/System/Menus" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
+                            <i class="bi bi-list-check" style="font-size:20px;color:#d97706;"></i>
+                            <div style="font-size:13.5px;margin-top:6px;">菜单管理</div>
+                        </a>
+                    </div>
+                    <div class="col-md-4 col-6">
+                        <a href="/System/Company" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
+                            <i class="bi bi-building" style="font-size:20px;color:#7c3aed;"></i>
+                            <div style="font-size:13.5px;margin-top:6px;">企业信息</div>
+                        </a>
+                    </div>
+                    <div class="col-md-4 col-6">
+                        <a href="/System/Config" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
+                            <i class="bi bi-sliders" style="font-size:20px;color:#0891b2;"></i>
+                            <div style="font-size:13.5px;margin-top:6px;">参数配置</div>
+                        </a>
+                    </div>
+                    <div class="col-md-4 col-6">
+                        <a href="/System/LoginLogs" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
+                            <i class="bi bi-journal-text" style="font-size:20px;color:#dc2626;"></i>
+                            <div style="font-size:13.5px;margin-top:6px;">登录日志</div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="wsy-card">
+            <div class="wsy-card-head">
+                <h3 class="wsy-card-title"><i class="bi bi-clock-history"></i>最近登录</h3>
+                <a href="/System/LoginLogs" class="wsy-link-btn">全部</a>
+            </div>
+            <div class="wsy-card-body p-0">
+                @if (logs.Count == 0)
+                {
+                    <div class="wsy-empty"><i class="bi bi-inbox"></i>暂无记录</div>
+                }
+                else
+                {
+                    <table class="wsy-table">
+                        <thead><tr><th>时间</th><th>账号</th><th>IP</th><th>结果</th></tr></thead>
+                        <tbody>
+                            @foreach (var log in logs)
+                            {
+                                <tr>
+                                    <td style="font-size:12.5px;color:#6b7280;white-space:nowrap;">@log.LoginTime.ToString("MM-dd HH:mm")</td>
+                                    <td>@log.UserName</td>
+                                    <td style="font-size:12.5px;color:#6b7280;">@log.Ip</td>
+                                    <td>
+                                        @if (log.IsSuccess)
+                                        {
+                                            <span class="wsy-tag green">成功</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="wsy-tag red">失败</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>

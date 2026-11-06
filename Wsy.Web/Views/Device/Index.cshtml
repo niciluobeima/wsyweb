@@ -1,0 +1,542 @@
+@using Wsy.Common.DtoModel
+@using Wsy.Common.Result
+@{
+    ViewBag.Title = "设备管理";
+    var query = ViewBag.Query as DeviceQuery ?? new DeviceQuery();
+    var areas = ViewBag.Areas as List<Wsy.Domain.Entitys.Monitor.MON_Area> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Area>();
+    var deviceTypes = ViewBag.DeviceTypes as List<Wsy.Domain.Entitys.Monitor.MON_DeviceType> ?? new List<Wsy.Domain.Entitys.Monitor.MON_DeviceType>();
+    var data = ViewBag.Data as PagedResult<DeviceListView> ?? new PagedResult<DeviceListView>();
+    bool canAdd = Can("device:add");
+    bool canEdit = Can("device:edit");
+    bool canDelete = Can("device:delete");
+}
+
+<div class="wsy-card device-filter-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">区域</label>
+                <select class="form-select form-select-sm" id="filterArea">
+                    <option value="">全部区域</option>
+                    @foreach (var area in areas)
+                    {
+                        <option value="@area.Id" @(query.AreaId == area.Id ? "selected" : "")>@area.AreaName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">型号</label>
+                <select class="form-select form-select-sm" id="filterType">
+                    <option value="">全部型号</option>
+                    @foreach (var type in deviceTypes)
+                    {
+                        <option value="@type.Id" @(query.DeviceTypeId == type.Id ? "selected" : "")>@type.TypeName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">状态</label>
+                <select class="form-select form-select-sm" id="filterOnline">
+                    <option value="">全部</option>
+                    <option value="1" @(query.OnlineStatus == 1 ? "selected" : "")>在线</option>
+                    <option value="0" @(query.OnlineStatus == 0 ? "selected" : "")>离线</option>
+                </select>
+            </div>
+            <div style="flex:1 1 200px;">
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">关键字</label>
+                <input type="text" class="form-control form-control-sm" id="filterKeyword" placeholder="设备名称 / 编号 / 位置" value="@query.Keyword" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnSearch"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card device-list-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-cpu"></i>设备列表</h3>
+        <div class="d-flex gap-2 align-items-center">
+            <span style="font-size:12.5px;color:#94a3b8;">共 @data.Total 台</span>
+            @if (canAdd)
+            {
+                <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增设备</button>
+            }
+        </div>
+    </div>
+    <div class="wsy-card-body p-0 device-list-body">
+        @if (data.Items.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>还没有设备，点右上角「新增设备」开始</div>
+        }
+        else
+        {
+            <div class="device-table-scroll">
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            <th>设备编号</th>
+                            <th>设备名称</th>
+                            <th>型号</th>
+                            <th>区域</th>
+                            <th>已启用指标</th>
+                            <th>在线</th>
+                            <th>最后数据</th>
+                            <th>状态</th>
+                            <th style="width:110px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in data.Items)
+                        {
+                            <tr>
+                                <td><code style="color:#2563eb;">@item.DeviceNo</code></td>
+                                <td>
+                                    <div>@item.DeviceName</div>
+                                    @if (!string.IsNullOrEmpty(item.InstallAddress))
+                                    {
+                                        <div style="font-size:11.5px;color:#94a3b8;">@item.InstallAddress</div>
+                                    }
+                                </td>
+                                <td>@item.DeviceTypeName</td>
+                                <td>@(string.IsNullOrEmpty(item.AreaName) ? "—" : item.AreaName)</td>
+                                <td style="font-size:12.5px;color:#475569;max-width:240px;">@(string.IsNullOrEmpty(item.TypeNames) ? "—" : item.TypeNames)</td>
+                                <td>
+                                    @if (item.OnlineStatus == 1)
+                                    {
+                                        <span class="wsy-tag green"><span class="wsy-dot online"></span>在线</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag gray"><span class="wsy-dot offline"></span>离线</span>
+                                    }
+                                </td>
+                                <td style="font-size:12.5px;color:#6b7280;white-space:nowrap;">
+                                    @(item.LastDataTime.HasValue ? item.LastDataTime.Value.ToString("MM-dd HH:mm") : "—")
+                                </td>
+                                <td>
+                                    @if (item.Status == 1)
+                                    {
+                                        <span class="wsy-tag blue">启用</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag gray">停用</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (canEdit)
+                                    {
+                                        <button class="wsy-link-btn btn-edit" data-id="@item.Id">编辑</button>
+                                    }
+                                    @if (canDelete)
+                                    {
+                                        <button class="wsy-link-btn danger btn-del" data-id="@item.Id" data-name="@item.DeviceName">删除</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="wsy-pager">
+            <span>第 @data.PageIndex / @(data.PageCount == 0 ? 1 : data.PageCount) 页，共 @data.Total 台</span>
+            <div class="wsy-pager-btns" id="pagerBtns">
+                <button @(data.PageIndex <= 1 ? "disabled" : "") data-page="@(data.PageIndex - 1)">上一页</button>
+                @{
+                    int startPage = Math.Max(1, data.PageIndex - 2);
+                    int endPage = Math.Min(Math.Max(data.PageCount, 1), startPage + 4);
+                    for (int i = startPage; i <= endPage; i++)
+                    {
+                        <button class="@(i == data.PageIndex ? "active" : "")" data-page="@i">@i</button>
+                    }
+                }
+                <button @(data.PageIndex >= data.PageCount ? "disabled" : "") data-page="@(data.PageIndex + 1)">下一页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div class="modal fade" id="deviceModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deviceModalTitle">新增设备</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="deviceId" value="0" />
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label"><span style="color:#dc2626;">*</span> 设备编号（箱号 BN）</label>
+                            <input type="text" class="form-control" id="deviceNo" maxlength="30" placeholder="与传感器上报的箱号一致" />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label"><span style="color:#dc2626;">*</span> 设备名称</label>
+                            <input type="text" class="form-control" id="deviceName" maxlength="50" placeholder="例如：一车间东侧温湿度" />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label"><span style="color:#dc2626;">*</span> 设备型号</label>
+                            <select class="form-select" id="deviceTypeId">
+                                <option value="">请选择型号</option>
+                                @foreach (var type in deviceTypes)
+                                {
+                                    <option value="@type.Id">@type.TypeName@(string.IsNullOrEmpty(type.Model) ? "" : " · " + type.Model)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">所属区域</label>
+                            <select class="form-select" id="areaId">
+                                <option value="">未分区</option>
+                                @foreach (var area in areas)
+                                {
+                                    <option value="@area.Id">@area.AreaName</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">安装位置</label>
+                            <input type="text" class="form-control" id="installAddress" maxlength="200" placeholder="例如：一车间东侧立柱" />
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label class="form-label">安装日期</label>
+                            <input type="date" class="form-control" id="installDate" />
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label class="form-label">上传频率</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" class="form-control" id="uploadInterval" min="1" placeholder="不限" />
+                                <span class="input-group-text">秒</span>
+                            </div>
+                            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">
+                                期望设备多久上报一次；留空用出厂设置
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" id="deviceStatus">
+                                <option value="1">启用</option>
+                                <option value="0">停用</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning py-2 px-3" style="font-size:12.5px;" id="uploadTip">
+                    <i class="bi bi-info-circle me-1"></i>
+                    上传频率暂时只保存在系统里。要让设备真正按这个周期上报，需要固件支持接收远程设置（当前 TandR 固件是固定 1 秒上报，改不了），
+                    下发通道做好后会自动推给设备。
+                </div>
+
+                <div style="border-top:1px solid #e5e7eb;margin:6px 0 14px;"></div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                        <strong style="font-size:13.5px;">监测指标</strong>
+                        <span style="font-size:12px;color:#94a3b8;margin-left:8px;">勾选本设备实际启用的指标，并设置阈值</span>
+                    </div>
+                    <div>
+                        <button type="button" class="wsy-link-btn" id="btnCheckAll">全选</button>
+                        <button type="button" class="wsy-link-btn" id="btnUncheckAll">全不选</button>
+                    </div>
+                </div>
+
+                <div id="monTypeWrap" style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+                    <div class="wsy-empty" style="padding:26px 16px;">
+                        <i class="bi bi-arrow-up-circle"></i>请先选择设备型号
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="form-label">备注</label>
+                    <input type="text" class="form-control" id="remark" maxlength="300" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary btn-sm" id="btnSave">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var modal = new bootstrap.Modal(document.getElementById('deviceModal'));
+            var currentItems = [];   // 编辑时带过来的已配置指标
+
+            function buildQuery(page) {
+                return {
+                    areaId: document.getElementById('filterArea').value,
+                    deviceTypeId: document.getElementById('filterType').value,
+                    onlineStatus: document.getElementById('filterOnline').value,
+                    keyword: document.getElementById('filterKeyword').value.trim(),
+                    pageIndex: page || 1,
+                    pageSize: 20
+                };
+            }
+
+            function go(page) {
+                var q = buildQuery(page);
+                var params = [];
+                for (var k in q) {
+                    if (q[k] !== '' && q[k] !== null && q[k] !== undefined) {
+                        params.push(encodeURIComponent(k) + '=' + encodeURIComponent(q[k]));
+                    }
+                }
+                window.location.href = '/Device/Index?' + params.join('&');
+            }
+
+            document.getElementById('btnSearch').addEventListener('click', function () { go(1); });
+            document.getElementById('filterKeyword').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') go(1);
+            });
+
+            document.getElementById('pagerBtns').addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-page]');
+                if (!btn || btn.disabled) return;
+                go(parseInt(btn.getAttribute('data-page'), 10));
+            });
+
+            /* ---------- 指标区渲染 ---------- */
+
+            function renderMonTypes(types, savedItems) {
+                var wrap = document.getElementById('monTypeWrap');
+
+                if (!types || !types.length) {
+                    wrap.innerHTML = '<div class="wsy-empty" style="padding:26px 16px;"><i class="bi bi-exclamation-circle"></i>该型号还没有配置可测指标，请先到「设备型号」里勾选</div>';
+                    return;
+                }
+
+                var html = '<table class="wsy-table" style="font-size:13px;">'
+                         + '<thead><tr>'
+                         + '<th style="width:44px;">启用</th>'
+                         + '<th>指标</th>'
+                         + '<th style="width:90px;">单位</th>'
+                         + '<th style="width:110px;">下限</th>'
+                         + '<th style="width:110px;">上限</th>'
+                         + '<th style="width:110px;" title="实际值 = 采集值 + 补偿值">补偿值</th>'
+                         + '<th style="width:70px;">报警</th>'
+                         + '</tr></thead><tbody>';
+
+                types.forEach(function (t) {
+                    var saved = null;
+                    if (savedItems) {
+                        for (var i = 0; i < savedItems.length; i++) {
+                            if (savedItems[i].monTypeId === t.id) { saved = savedItems[i]; break; }
+                        }
+                    }
+
+                    // 新增设备默认全选，阈值取字典默认值
+                    var checked = saved ? 'checked' : (savedItems ? '' : 'checked');
+                    var min = saved && saved.minValue !== null && saved.minValue !== undefined
+                        ? saved.minValue : (t.defaultMin === null ? '' : t.defaultMin);
+                    var max = saved && saved.maxValue !== null && saved.maxValue !== undefined
+                        ? saved.maxValue : (t.defaultMax === null ? '' : t.defaultMax);
+                    var alarm = saved ? saved.alarmEnabled : true;
+                    var offset = saved && saved.offset !== null && saved.offset !== undefined ? saved.offset : '';
+
+                    html += '<tr data-type-id="' + t.id + '">'
+                         + '<td><input type="checkbox" class="form-check-input mt-check" ' + checked + ' /></td>'
+                         + '<td><strong>' + wsy.escape(t.typeName) + '</strong>'
+                         + '<span style="color:#94a3b8;font-size:11.5px;margin-left:6px;">' + wsy.escape(t.typeCode) + '</span></td>'
+                         + '<td style="color:#6b7280;">' + wsy.escape(t.unit || '') + '</td>'
+                         + '<td><input type="number" step="0.001" class="form-control form-control-sm mt-min" value="' + (min === null ? '' : min) + '" /></td>'
+                         + '<td><input type="number" step="0.001" class="form-control form-control-sm mt-max" value="' + (max === null ? '' : max) + '" /></td>'
+                         + '<td><input type="number" step="0.001" class="form-control form-control-sm mt-offset" placeholder="0" value="' + offset + '" /></td>'
+                         + '<td><input type="checkbox" class="form-check-input mt-alarm" ' + (alarm ? 'checked' : '') + ' /></td>'
+                         + '</tr>';
+                });
+
+                html += '</tbody></table>';
+                wrap.innerHTML = html;
+            }
+
+            function loadTypesForModel(deviceTypeId, savedItems) {
+                if (!deviceTypeId) {
+                    document.getElementById('monTypeWrap').innerHTML =
+                        '<div class="wsy-empty" style="padding:26px 16px;"><i class="bi bi-arrow-up-circle"></i>请先选择设备型号</div>';
+                    return;
+                }
+
+                wsy.get('/Device/SelectableTypes', { deviceTypeId: deviceTypeId }).then(function (res) {
+                    if (res.code === 0) renderMonTypes(res.data, savedItems);
+                });
+            }
+
+            document.getElementById('deviceTypeId').addEventListener('change', function () {
+                loadTypesForModel(this.value, null);
+            });
+
+            document.getElementById('btnCheckAll').addEventListener('click', function () {
+                var checks = document.querySelectorAll('.mt-check');
+                for (var i = 0; i < checks.length; i++) checks[i].checked = true;
+            });
+
+            document.getElementById('btnUncheckAll').addEventListener('click', function () {
+                var checks = document.querySelectorAll('.mt-check');
+                for (var i = 0; i < checks.length; i++) checks[i].checked = false;
+            });
+
+            /* ---------- 新增 / 编辑 ---------- */
+
+            function resetForm() {
+                document.getElementById('deviceId').value = '0';
+                document.getElementById('deviceNo').value = '';
+                document.getElementById('deviceName').value = '';
+                document.getElementById('deviceTypeId').value = '';
+                document.getElementById('areaId').value = '';
+                document.getElementById('installAddress').value = '';
+                document.getElementById('installDate').value = '';
+                document.getElementById('uploadInterval').value = '';
+                document.getElementById('deviceStatus').value = '1';
+                document.getElementById('remark').value = '';
+                document.getElementById('monTypeWrap').innerHTML =
+                    '<div class="wsy-empty" style="padding:26px 16px;"><i class="bi bi-arrow-up-circle"></i>请先选择设备型号</div>';
+            }
+
+            var addBtn = document.getElementById('btnAdd');
+            if (addBtn) {
+                addBtn.addEventListener('click', function () {
+                    resetForm();
+                    document.getElementById('deviceModalTitle').textContent = '新增设备';
+                    modal.show();
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                var editBtn = e.target.closest('.btn-edit');
+                if (editBtn) {
+                    var id = editBtn.getAttribute('data-id');
+
+                    wsy.get('/Device/Get', { id: id }).then(function (res) {
+                        if (res.code !== 0) { wsy.error(res.message); return; }
+
+                        var d = res.data.device;
+                        document.getElementById('deviceId').value = d.id;
+                        document.getElementById('deviceNo').value = d.deviceNo;
+                        document.getElementById('deviceName').value = d.deviceName;
+                        document.getElementById('deviceTypeId').value = d.deviceTypeId;
+                        document.getElementById('areaId').value = d.areaId || '';
+                        document.getElementById('installAddress').value = d.installAddress || '';
+                        document.getElementById('installDate').value = d.installDate ? String(d.installDate).substring(0, 10) : '';
+                        document.getElementById('uploadInterval').value =
+                            (d.uploadIntervalSeconds === null || d.uploadIntervalSeconds === undefined) ? '' : d.uploadIntervalSeconds;
+                        document.getElementById('deviceStatus').value = d.status;
+                        document.getElementById('remark').value = d.remark || '';
+
+                        document.getElementById('deviceModalTitle').textContent = '编辑设备';
+                        loadTypesForModel(d.deviceTypeId, res.data.items);
+                        modal.show();
+                    });
+                    return;
+                }
+
+                var delBtn = e.target.closest('.btn-del');
+                if (delBtn) {
+                    var delId = delBtn.getAttribute('data-id');
+                    var delName = delBtn.getAttribute('data-name');
+
+                    if (!window.confirm('确定删除设备「' + delName + '」吗？\n\n提示：已有历史数据的设备建议改为「停用」，删除会导致数据断档。')) return;
+
+                    wsy.post('/Device/Delete', { id: delId }).then(function (res) {
+                        if (res.code === 0) {
+                            wsy.ok(res.message);
+                            setTimeout(function () { window.location.reload(); }, 500);
+                        } else {
+                            wsy.error(res.message);
+                        }
+                    });
+                }
+            });
+
+            /* ---------- 保存 ---------- */
+
+            document.getElementById('btnSave').addEventListener('click', function () {
+                var deviceId = parseInt(document.getElementById('deviceId').value, 10) || 0;
+                var deviceNo = document.getElementById('deviceNo').value.trim();
+                var deviceName = document.getElementById('deviceName').value.trim();
+                var deviceTypeId = document.getElementById('deviceTypeId').value;
+
+                if (!deviceNo) { wsy.error('请填写设备编号'); return; }
+                if (!deviceName) { wsy.error('请填写设备名称'); return; }
+                if (!deviceTypeId) { wsy.error('请选择设备型号'); return; }
+
+                var rows = document.querySelectorAll('#monTypeWrap tr[data-type-id]');
+                var items = [];
+
+                for (var i = 0; i < rows.length; i++) {
+                    var row = rows[i];
+                    if (!row.querySelector('.mt-check').checked) continue;
+
+                    var minRaw = row.querySelector('.mt-min').value;
+                    var maxRaw = row.querySelector('.mt-max').value;
+                    var offsetRaw = row.querySelector('.mt-offset').value;
+
+                    items.push({
+                        monTypeId: parseInt(row.getAttribute('data-type-id'), 10),
+                        minValue: minRaw === '' ? null : parseFloat(minRaw),
+                        maxValue: maxRaw === '' ? null : parseFloat(maxRaw),
+                        offset: offsetRaw === '' ? null : parseFloat(offsetRaw),
+                        alarmEnabled: row.querySelector('.mt-alarm').checked,
+                        sort: i
+                    });
+                }
+
+                if (items.length === 0) {
+                    wsy.error('请至少勾选一项监测指标');
+                    return;
+                }
+
+                var btn = this;
+                btn.disabled = true;
+
+                wsy.post('/Device/Save', {
+                    Id: deviceId,
+                    DeviceNo: deviceNo,
+                    DeviceName: deviceName,
+                    DeviceTypeId: deviceTypeId,
+                    AreaId: document.getElementById('areaId').value || '',
+                    InstallAddress: document.getElementById('installAddress').value.trim(),
+                    InstallDate: document.getElementById('installDate').value,
+                    UploadIntervalSeconds: document.getElementById('uploadInterval').value || null,
+                    Status: document.getElementById('deviceStatus').value,
+                    Remark: document.getElementById('remark').value.trim(),
+                    itemsJson: JSON.stringify(items)
+                }).then(function (res) {
+                    btn.disabled = false;
+
+                    if (res.code === 0) {
+                        wsy.ok('保存成功');
+                        setTimeout(function () { window.location.reload(); }, 500);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () {
+                    btn.disabled = false;
+                });
+            });
+        })();
+    </script>
+}

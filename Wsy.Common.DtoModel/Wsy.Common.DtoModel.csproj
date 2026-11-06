@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>Wsy.Common.DtoModel</RootNamespace>
+    <AssemblyName>Wsy.Common.DtoModel</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Wsy.Common\Wsy.Common.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ProjectGuid>{A1B2C3D4-0002-4000-9000-000000000002}</ProjectGuid>
+  </PropertyGroup>
+
+</Project>

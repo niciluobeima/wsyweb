@@ -1,0 +1,112 @@
+@{
+    Layout = null;
+    ViewBag.Title = "登录";
+    var company = ViewBag.Company as Wsy.Domain.Entitys.System.SYS_Company;
+    string companyName = company != null && !string.IsNullOrEmpty(company.CompanyName)
+        ? company.CompanyName : "工厂环境监测系统";
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>登录 - @companyName</title>
+    <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/Content/lib/icons/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/Content/css/site.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="wsy-login-page">
+        <div class="wsy-login-box">
+            <div class="wsy-login-logo">
+                <h2>@companyName</h2>
+                <p>环境监测数据平台</p>
+            </div>
+
+            <form id="loginForm" autocomplete="off">
+                <input type="hidden" id="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:13px;color:#475569;">账号</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-person"></i></span>
+                        <input type="text" class="form-control" id="userName" placeholder="请输入账号" maxlength="50" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:13px;color:#475569;">密码</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="password" placeholder="请输入密码" maxlength="50" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:13px;color:#475569;">验证码</label>
+                    <div class="wsy-captcha">
+                        <input type="text" class="form-control" id="captcha" placeholder="输入右侧字符" maxlength="6" />
+                        <img id="captchaImg" src="/Account/Captcha" alt="验证码" title="点击刷新" />
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 py-2" id="loginBtn">
+                    <i class="bi bi-box-arrow-in-right me-1"></i>登 录
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="~/Content/lib/bootstrap.bundle.min.js"></script>
+    <script src="~/Content/js/site.js"></script>
+    <script>
+        (function () {
+            var img = document.getElementById('captchaImg');
+            img.addEventListener('click', function () {
+                img.src = '/Account/Captcha?t=' + Date.now();
+            });
+
+            var form = document.getElementById('loginForm');
+            var btn = document.getElementById('loginBtn');
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+
+                var userName = document.getElementById('userName').value.trim();
+                var password = document.getElementById('password').value;
+                var captcha = document.getElementById('captcha').value.trim();
+
+                if (!userName) { wsy.error('请输入账号'); return; }
+                if (!password) { wsy.error('请输入密码'); return; }
+                if (!captcha) { wsy.error('请输入验证码'); return; }
+
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>登录中...';
+
+                wsy.post('/Account/Login', {
+                    userName: userName,
+                    password: password,
+                    captcha: captcha,
+                    returnUrl: document.getElementById('returnUrl').value
+                }).then(function (res) {
+                    if (res.code === 0) {
+                        window.location.href = res.data.redirect || '/Home/Index';
+                        return;
+                    }
+
+                    wsy.error(res.message);
+                    img.src = '/Account/Captcha?t=' + Date.now();
+                    document.getElementById('captcha').value = '';
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i>登 录';
+                }).catch(function () {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i>登 录';
+                });
+            });
+
+            document.getElementById('userName').focus();
+        })();
+    </script>
+</body>
+</html>

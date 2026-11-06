@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>Wsy.Infrastructure</RootNamespace>
+    <AssemblyName>Wsy.Infrastructure</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Wsy.Common\Wsy.Common.csproj" />
+    <ProjectReference Include="..\Wsy.Common.DtoModel\Wsy.Common.DtoModel.csproj" />
+    <ProjectReference Include="..\Wsy.Domain\Wsy.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="EntityFramework">
+      <HintPath>..\packages\EntityFramework.6.5.1\lib\net45\EntityFramework.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="EntityFramework.SqlServer">
+      <HintPath>..\packages\EntityFramework.6.5.1\lib\net45\EntityFramework.SqlServer.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Data" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ProjectGuid>{A1B2C3D4-0004-4000-9000-000000000004}</ProjectGuid>
+  </PropertyGroup>
+
+</Project>

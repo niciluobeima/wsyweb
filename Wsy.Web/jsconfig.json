@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    // 视图里的内联脚本用的是 jQuery + 自定义全局对象（wsy），
+    // VS 的 JavaScript 语言服务默认会做严格类型检查（noImplicitAny / strictNullChecks），
+    // 于是 .cshtml 里满屏 "Cannot find name 'wsy'""Property 'value' does not exist on type 'HTMLElement'"，
+    // 这些只是 IDE 提示，不影响 Razor 编译和浏览器运行。
+    // 关掉 checkJs 后错误列表就干净了，代价是 JS 失去类型推断（本项目用不到）。
+    "checkJs": false,
+    "allowJs": true,
+    "target": "es5",
+    "lib": [ "dom", "dom.iterable", "es5", "es2015.promise" ],
+    "module": "none",
+    "moduleResolution": "node"
+  },
+  "exclude": [
+    "bin",
+    "obj",
+    "packages",
+    "node_modules",
+    "Content/lib",
+    "../packages"
+  ]
+}

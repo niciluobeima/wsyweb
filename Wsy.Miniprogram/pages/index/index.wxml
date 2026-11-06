@@ -1,0 +1,126 @@
+<view class="page">
+
+  <!-- 未登录提示 -->
+  <view class="card" wx:if="{{!loggedIn}}">
+    <view class="card-head">
+      <text class="card-title">尚未登录</text>
+    </view>
+    <view style="color:#64748b;font-size:26rpx;line-height:1.8;margin-bottom:24rpx;">
+      使用后台账号登录后即可远程查看设备实时数据与报警信息。
+    </view>
+    <button class="btn-primary" bindtap="goLogin">去登录</button>
+  </view>
+
+  <block wx:if="{{loggedIn}}">
+
+    <!-- 加载中：骨架屏 -->
+    <block wx:if="{{loading}}">
+      <view class="skeleton-card">
+        <view class="skeleton skeleton-line w60"></view>
+        <view class="skeleton skeleton-line w40"></view>
+        <view class="skeleton-metrics">
+          <view class="skeleton skeleton-metric"></view>
+          <view class="skeleton skeleton-metric"></view>
+        </view>
+      </view>
+      <view class="skeleton-card">
+        <view class="skeleton skeleton-line w40"></view>
+        <view class="skeleton-metrics">
+          <view class="skeleton skeleton-metric"></view>
+          <view class="skeleton skeleton-metric"></view>
+          <view class="skeleton skeleton-metric"></view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 出错 -->
+    <view class="empty" wx:elif="{{errorText}}">
+      <view class="empty-icon">!</view>
+      <view class="empty-title">{{errorText}}</view>
+      <view class="empty-tip" bindtap="loadAll" style="color:#2563eb;margin-top:24rpx;">点击重试</view>
+    </view>
+
+    <block wx:else>
+
+      <!-- 概览 -->
+      <view class="stat-grid">
+        <view class="stat-item">
+          <view class="stat-value blue">{{overview.deviceTotal}}</view>
+          <view class="stat-label">设备总数</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-value green">{{overview.deviceOnline}}</view>
+          <view class="stat-label">在线设备（{{overview.onlineRate}}%）</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-value orange">{{overview.alarmToday}}</view>
+          <view class="stat-label">今日报警</view>
+        </view>
+        <view class="stat-item" bindtap="goAlarms">
+          <view class="stat-value red">{{overview.alarmUnhandled}}</view>
+          <view class="stat-label">未处理报警</view>
+        </view>
+      </view>
+
+      <!-- 未处理报警提醒 -->
+      <view class="card" wx:if="{{overview.alarmUnhandled > 0}}" bindtap="goAlarms"
+            style="background:#fef2f2;border:1rpx solid #fecaca;">
+        <view style="display:flex;align-items:center;justify-content:space-between;">
+          <text style="color:#b91c1c;font-size:28rpx;font-weight:600;">
+            有 {{overview.alarmUnhandled}} 条报警待处理
+          </text>
+          <text style="color:#dc2626;font-size:26rpx;">去处理 ›</text>
+        </view>
+      </view>
+
+      <!-- 设备实时 -->
+      <view class="card-head" style="padding:0 8rpx;">
+        <text class="card-title">实时监测</text>
+        <text class="card-more" bindtap="goDevices">全部设备 ›</text>
+      </view>
+
+      <view wx:if="{{devices.length === 0}}" class="empty">
+        还没有设备，请先在后台添加
+      </view>
+
+      <view wx:for="{{devices}}" wx:key="id" wx:for-item="device"
+            class="device-card {{device.alarmCount > 0 ? 'is-alarm' : ''}}"
+            bindtap="goDetail" data-id="{{device.id}}">
+
+        <view class="device-top">
+          <view>
+            <view class="device-name">
+              <view class="dot {{device.onlineStatus === 1 ? 'online' : 'offline'}}"></view>
+              {{device.deviceName}}
+            </view>
+            <view class="device-sub">{{device.areaName || '未分区'}} · {{device.deviceNo}}</view>
+          </view>
+
+          <view class="tag tag-red" wx:if="{{device.alarmCount > 0}}">报警 {{device.alarmCount}}</view>
+          <view class="tag tag-gray" wx:elif="{{device.onlineStatus !== 1}}">离线</view>
+          <view class="tag tag-green" wx:else>在线</view>
+        </view>
+
+        <view class="metrics">
+          <view wx:for="{{device.items}}" wx:key="index" wx:for-item="item"
+                class="metric {{item.isAlarm ? 'is-alarm' : ''}}">
+            <view class="metric-name">{{item.typeName}}</view>
+            <view class="metric-value">
+              {{item.valueText}}<text class="metric-unit">{{item.unit}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view style="font-size:22rpx;color:#cbd5e1;margin-top:16rpx;text-align:right;">
+          更新于 {{device.lastText}}
+        </view>
+      </view>
+
+      <view style="text-align:center;font-size:22rpx;color:#cbd5e1;padding:20rpx 0;">
+        下拉可刷新数据
+      </view>
+
+    </block>
+  </block>
+
+</view>

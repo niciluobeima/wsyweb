@@ -1,0 +1,129 @@
+@{
+    ViewBag.Title = "企业信息";
+    var company = ViewBag.Data as Wsy.Domain.Entitys.System.SYS_Company ?? new Wsy.Domain.Entitys.System.SYS_Company();
+    bool canSave = Can("company:save");
+}
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="wsy-card">
+            <div class="wsy-card-head">
+                <h3 class="wsy-card-title"><i class="bi bi-building"></i>企业 / 项目信息</h3>
+            </div>
+            <div class="wsy-card-body">
+                <input type="hidden" id="companyId" value="@company.Id" />
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label"><span class="req">*</span>企业名称</label>
+                    <div class="wsy-form-control">
+                        <input type="text" class="form-control" id="companyName" maxlength="100" value="@company.CompanyName" />
+                        <div class="wsy-form-tip">显示在登录页标题和浏览器标签上</div>
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label">系统简称</label>
+                    <div class="wsy-form-control">
+                        <input type="text" class="form-control" id="shortName" maxlength="50" value="@company.ShortName" />
+                        <div class="wsy-form-tip">显示在左上角 Logo 旁边，建议 4~6 个字</div>
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label">Logo 路径</label>
+                    <div class="wsy-form-control">
+                        <input type="text" class="form-control" id="logo" maxlength="200"
+                               value="@company.Logo" placeholder="/Content/images/logo.png" />
+                        <div class="wsy-form-tip">
+                            图片放在站点 <code>Content/images/</code> 目录，这里填相对路径（以 / 开头）；留空则显示系统默认图标
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label">联系人</label>
+                    <div class="wsy-form-control">
+                        <input type="text" class="form-control" id="contact" maxlength="50" value="@company.Contact" />
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label">联系电话</label>
+                    <div class="wsy-form-control">
+                        <input type="text" class="form-control" id="phone" maxlength="30" value="@company.Phone" />
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label">地址</label>
+                    <div class="wsy-form-control">
+                        <input type="text" class="form-control" id="address" maxlength="200" value="@company.Address" />
+                    </div>
+                </div>
+
+                <div class="wsy-form-row">
+                    <label class="wsy-form-label">备注</label>
+                    <div class="wsy-form-control">
+                        <textarea class="form-control" id="remark" rows="3" maxlength="500">@company.Remark</textarea>
+                    </div>
+                </div>
+
+                @if (canSave)
+                {
+                    <div class="wsy-form-row">
+                        <label class="wsy-form-label"></label>
+                        <div class="wsy-form-control">
+                            <button class="btn btn-primary" id="btnSave"><i class="bi bi-check2 me-1"></i>保存</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="wsy-card">
+            <div class="wsy-card-head">
+                <h3 class="wsy-card-title"><i class="bi bi-info-circle"></i>说明</h3>
+            </div>
+            <div class="wsy-card-body" style="font-size:13px;color:#475569;line-height:1.9;">
+                <p style="margin-bottom:10px;">本系统为单企业部署模式，这里维护的信息用于前台展示。</p>
+                <p style="margin-bottom:10px;">Logo 文件请放在站点 <code>Content/images/</code> 目录，然后填写相对路径，例如 <code>/Content/images/logo.png</code>。</p>
+                <p style="margin-bottom:0;color:#94a3b8;font-size:12.5px;">当前版本暂不支持在线上传图片，避免误传大文件影响部署包体积。</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        var saveBtn = document.getElementById('btnSave');
+        if (saveBtn) {
+            saveBtn.addEventListener('click', function () {
+                var companyName = document.getElementById('companyName').value.trim();
+                if (!companyName) { wsy.error('请填写企业名称'); return; }
+
+                var btn = this;
+                btn.disabled = true;
+
+                wsy.post('/System/CompanySave', {
+                    Id: document.getElementById('companyId').value,
+                    CompanyName: companyName,
+                    ShortName: document.getElementById('shortName').value.trim(),
+                    Logo: document.getElementById('logo').value.trim(),
+                    Contact: document.getElementById('contact').value.trim(),
+                    Phone: document.getElementById('phone').value.trim(),
+                    Address: document.getElementById('address').value.trim(),
+                    Remark: document.getElementById('remark').value.trim()
+                }).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) {
+                        wsy.ok('保存成功，刷新页面后生效');
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () { btn.disabled = false; });
+            });
+        }
+    </script>
+}

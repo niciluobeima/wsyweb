@@ -1,0 +1,30 @@
+@{
+    Layout = null;
+    var ex = ViewBag.Exception as System.Exception;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>出错了</title>
+    <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        body { background: #f4f6f9; padding: 60px 20px; font-family: "Microsoft YaHei", sans-serif; }
+        .box { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 32px; }
+        h1 { font-size: 20px; color: #dc2626; }
+        pre { background: #f8fafc; padding: 14px; border-radius: 8px; font-size: 12px; overflow: auto; color: #475569; max-height: 360px; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>系统出错了</h1>
+        <p style="color:#6b7280;font-size:13.5px;">请把下面的信息发给管理员，或稍后重试。</p>
+        @if (ex != null)
+        {
+            <p style="font-size:13.5px;color:#1f2937;"><strong>@ex.Message</strong></p>
+            <pre>@ex.ToString()</pre>
+        }
+        <a href="/Home/Index" class="btn btn-primary btn-sm mt-3">返回首页</a>
+    </div>
+</body>
+</html>

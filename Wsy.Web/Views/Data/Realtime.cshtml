@@ -1,0 +1,185 @@
+@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "实时数据";
+    var query = ViewBag.Query as DeviceQuery ?? new DeviceQuery();
+    var areas = ViewBag.Areas as List<Wsy.Domain.Entitys.Monitor.MON_Area> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Area>();
+    var deviceTypes = ViewBag.DeviceTypes as List<Wsy.Domain.Entitys.Monitor.MON_DeviceType> ?? new List<Wsy.Domain.Entitys.Monitor.MON_DeviceType>();
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">区域</label>
+                <select class="form-select form-select-sm" id="filterArea">
+                    <option value="">全部区域</option>
+                    @foreach (var area in areas)
+                    {
+                        <option value="@area.Id" @(query.AreaId == area.Id ? "selected" : "")>@area.AreaName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">设备型号</label>
+                <select class="form-select form-select-sm" id="filterType">
+                    <option value="">全部型号</option>
+                    @foreach (var type in deviceTypes)
+                    {
+                        <option value="@type.Id" @(query.DeviceTypeId == type.Id ? "selected" : "")>@type.TypeName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">在线状态</label>
+                <select class="form-select form-select-sm" id="filterOnline">
+                    <option value="">全部</option>
+                    <option value="1" @(query.OnlineStatus == 1 ? "selected" : "")>在线</option>
+                    <option value="0" @(query.OnlineStatus == 0 ? "selected" : "")>离线</option>
+                </select>
+            </div>
+            <div style="flex:1 1 200px;">
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">关键字</label>
+                <input type="text" class="form-control form-control-sm" id="filterKeyword" placeholder="设备名称 / 编号 / 位置" value="@query.Keyword" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnSearch"><i class="bi bi-search me-1"></i>查询</button>
+                <button class="btn btn-sm btn-outline-secondary" id="btnReset">重置</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-broadcast"></i>实时监测数据</h3>
+        <div class="d-flex align-items-center gap-2">
+            <span style="font-size:12px;color:#94a3b8;">最后刷新：<span id="lastRefresh">--</span></span>
+            <div class="form-check form-switch" style="margin:0;">
+                <input class="form-check-input" type="checkbox" id="autoRefresh" checked />
+                <label class="form-check-label" for="autoRefresh" style="font-size:12.5px;">自动刷新</label>
+            </div>
+        </div>
+    </div>
+    <div class="wsy-card-body">
+        <div class="wsy-device-grid" id="realtimeGrid">
+            <div class="wsy-empty" style="grid-column:1/-1;"><i class="bi bi-arrow-repeat"></i>加载中...</div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var timer = null;
+
+            function currentQuery() {
+                return {
+                    areaId: document.getElementById('filterArea').value,
+                    deviceTypeId: document.getElementById('filterType').value,
+                    onlineStatus: document.getElementById('filterOnline').value,
+                    keyword: document.getElementById('filterKeyword').value.trim(),
+                    pageSize: 200
+                };
+            }
+
+            function render(list) {
+                var grid = document.getElementById('realtimeGrid');
+
+                if (!list || !list.length) {
+                    grid.innerHTML = '<div class="wsy-empty" style="grid-column:1/-1;"><i class="bi bi-inbox"></i>没有符合条件的设备</div>';
+                    return;
+                }
+
+                var html = '';
+                list.forEach(function (device) {
+                    var cls = 'wsy-device';
+                    if (device.alarmCount > 0) cls += ' alarm';
+                    if (device.onlineStatus !== 1) cls += ' offline';
+
+                    var items = '';
+                    (device.items || []).forEach(function (item) {
+                        var digits = item.decimalDigits === undefined ? 1 : item.decimalDigits;
+                        var value = (item.value === null || item.value === undefined) ? '--' : Number(item.value).toFixed(digits);
+                        items += '<div class="wsy-metric' + (item.isAlarm ? ' alarm' : '') + '" title="'
+                              + '正常范围 ' + (item.minValue === null ? '—' : item.minValue) + ' ~ ' + (item.maxValue === null ? '—' : item.maxValue)
+                              + '">'
+                              + '<div class="wsy-metric-name">'
+                              + (item.icon ? '<i class="' + wsy.escape(item.icon) + '" style="color:#94a3b8;margin-right:4px;"></i>' : '')
+                              + wsy.escape(item.typeName) + '</div>'
+                              + '<div class="wsy-metric-value">' + value
+                              + '<span class="wsy-metric-unit">' + wsy.escape(item.unit) + '</span></div>'
+                              + '</div>';
+                    });
+
+                    // 报警数和在线状态并排显示，有报警时也能看到设备是否在线
+                    var tags = '<div class="d-flex align-items-center gap-1" style="flex-shrink:0;">';
+                    if (device.alarmCount > 0) {
+                        tags += '<span class="wsy-tag red"><i class="bi bi-bell-fill"></i>' + device.alarmCount + '</span>';
+                    }
+                    tags += device.onlineStatus === 1
+                        ? '<span class="wsy-tag green">在线</span>'
+                        : '<span class="wsy-tag gray">离线</span>';
+                    tags += '</div>';
+
+                    html += '<div class="' + cls + '">'
+                         + '<div class="wsy-device-head"><div style="min-width:0;">'
+                         + '<h4 class="wsy-device-name"><span class="wsy-dot ' + (device.onlineStatus === 1 ? 'online' : 'offline') + '"></span>'
+                         + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + wsy.escape(device.deviceName) + '</span></h4>'
+                         + '<div class="wsy-device-sub">' + wsy.escape(device.areaName || '未分区')
+                         + (device.installAddress ? ' · ' + wsy.escape(device.installAddress) : '')
+                         + ' · ' + wsy.escape(device.deviceNo) + '</div>'
+                         + '</div>' + tags + '</div>'
+                         + '<div class="wsy-device-body">' + items + '</div></div>';
+                });
+
+                grid.innerHTML = html;
+            }
+
+            // 防请求叠加：上一次没回来就跳过本轮，刷新间隔调小也不会堆积请求
+            var loadLock = false;
+
+            function load() {
+                if (loadLock) return;
+                loadLock = true;
+
+                wsy.get('/Data/RealtimeData', currentQuery()).then(function (res) {
+                    if (res.code === 0) {
+                        render(res.data);
+                        document.getElementById('lastRefresh').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+                    }
+                }).catch(function () { }).then(function () { loadLock = false; });
+            }
+
+            function startTimer() {
+                stopTimer();
+                // 值班大屏场景：单用户、有线网，1 秒刷新最有实时感；
+                // load() 里有 loadLock 防重入，网络慢时不会堆积请求
+                timer = setInterval(load, 1000);
+            }
+
+            function stopTimer() {
+                if (timer) { clearInterval(timer); timer = null; }
+            }
+
+            document.getElementById('btnSearch').addEventListener('click', load);
+            document.getElementById('btnReset').addEventListener('click', function () {
+                document.getElementById('filterArea').value = '';
+                document.getElementById('filterType').value = '';
+                document.getElementById('filterOnline').value = '';
+                document.getElementById('filterKeyword').value = '';
+                load();
+            });
+
+            document.getElementById('filterKeyword').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') load();
+            });
+
+            document.getElementById('autoRefresh').addEventListener('change', function () {
+                if (this.checked) startTimer(); else stopTimer();
+            });
+
+            load();
+            startTimer();
+        })();
+    </script>
+}

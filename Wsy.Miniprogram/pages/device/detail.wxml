@@ -1,0 +1,87 @@
+<view class="page">
+
+  <!-- 加载中：骨架屏 -->
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line w60"></view>
+      <view class="skeleton skeleton-line w40"></view>
+    </view>
+    <view class="skeleton-card">
+      <view class="skeleton-metrics">
+        <view class="skeleton skeleton-metric"></view>
+        <view class="skeleton skeleton-metric"></view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{device}}">
+
+    <!-- 设备信息 -->
+    <view class="hero">
+      <view class="hero-title">{{device.deviceName}}</view>
+      <view class="hero-sub" style="margin-top:14rpx;">
+        <text class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">
+          {{device.onlineStatus === 1 ? '在线' : '离线'}}
+        </text>
+        <text style="margin-left:12rpx;">编号 {{device.deviceNo}}</text>
+      </view>
+      <view class="hero-sub" wx:if="{{device.areaName}}" style="margin-top:10rpx;">
+        {{device.areaName}}<text wx:if="{{device.installAddress}}"> · {{device.installAddress}}</text>
+      </view>
+      <view class="hero-sub" style="margin-top:10rpx;">
+        型号 {{device.deviceTypeName}} · 最后上报 {{device.lastText}}
+      </view>
+    </view>
+
+    <!-- 指标卡片 -->
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">监测指标</text>
+        <text style="font-size:24rpx;color:#94a3b8;">点击切换下方曲线</text>
+      </view>
+
+      <view class="metrics">
+        <view wx:for="{{items}}" wx:key="monTypeId" wx:for-item="item"
+              class="metric {{item.isAlarm ? 'is-alarm' : ''}} {{item.monTypeId === activeTypeId ? 'active-metric' : ''}}"
+              style="{{item.monTypeId === activeTypeId ? 'background:#eff6ff;' : ''}}"
+              bindtap="onSwitchType" data-id="{{item.monTypeId}}">
+          <view class="metric-name">{{item.typeName}}</view>
+          <view class="metric-value">
+            {{item.valueText}}<text class="metric-unit">{{item.unit}}</text>
+          </view>
+          <view style="font-size:20rpx;color:#cbd5e1;margin-top:4rpx;">
+            {{item.minText}} ~ {{item.maxText}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 曲线 -->
+    <view class="card">
+      <view class="card-head" style="margin-bottom:16rpx;">
+        <text class="card-title">历史变化</text>
+        <view style="display:flex;gap:10rpx;">
+          <view wx:for="{{ranges}}" wx:key="hours" wx:for-item="range" wx:for-index="idx"
+                class="tag {{rangeIndex === idx ? 'tag-blue' : 'tag-gray'}}"
+                bindtap="onSwitchRange" data-index="{{idx}}">{{range.label}}</view>
+        </view>
+      </view>
+
+      <view style="position:relative;height:380rpx;">
+        <canvas type="2d" id="chart" style="width:100%;height:380rpx;"></canvas>
+        <view wx:if="{{chartLoading}}"
+              style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:24rpx;">
+          加载中...
+        </view>
+      </view>
+    </view>
+
+    <view style="text-align:center;padding:10rpx 0 30rpx;">
+      <text style="font-size:24rpx;color:#2563eb;" bindtap="onHandleAlarm">查看报警记录 ›</text>
+    </view>
+
+  </block>
+
+  <view class="empty" wx:else>设备不存在</view>
+
+</view>

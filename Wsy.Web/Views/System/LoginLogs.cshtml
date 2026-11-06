@@ -1,0 +1,73 @@
+@{
+    ViewBag.Title = "登录日志";
+    var data = ViewBag.Data as List<Wsy.Domain.Entitys.System.SYS_LoginLog> ?? new List<Wsy.Domain.Entitys.System.SYS_LoginLog>();
+    string keyword = ViewBag.Keyword as string;
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <form class="wsy-filter" method="get" action="/System/LoginLogs">
+            <div style="flex:1 1 240px;">
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">关键字</label>
+                <input type="text" class="form-control form-control-sm" name="keyword" value="@keyword" placeholder="账号 / IP" />
+            </div>
+            <div>
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-box-arrow-in-right"></i>登录记录</h3>
+        <span style="font-size:12.5px;color:#94a3b8;">最多显示最近 300 条</span>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (data.Count == 0)
+        {
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>暂无记录</div>
+        }
+        else
+        {
+            <div style="overflow-x:auto;">
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            <th>登录时间</th>
+                            <th>账号</th>
+                            <th>IP</th>
+                            <th>结果</th>
+                            <th>说明</th>
+                            <th>浏览器</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in data)
+                        {
+                            <tr>
+                                <td style="white-space:nowrap;">@item.LoginTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td>@item.UserName</td>
+                                <td style="color:#6b7280;">@item.Ip</td>
+                                <td>
+                                    @if (item.IsSuccess)
+                                    {
+                                        <span class="wsy-tag green">成功</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag red">失败</span>
+                                    }
+                                </td>
+                                <td style="font-size:12.5px;color:#475569;">@item.Message</td>
+                                <td style="font-size:11.5px;color:#94a3b8;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@item.UserAgent">
+                                    @item.UserAgent
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

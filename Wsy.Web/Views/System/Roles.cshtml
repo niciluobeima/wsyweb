@@ -1,0 +1,337 @@
+@{
+    ViewBag.Title = "角色权限";
+    var data = ViewBag.Data as List<Wsy.Domain.Entitys.System.SYS_Role> ?? new List<Wsy.Domain.Entitys.System.SYS_Role>();
+    bool canSave = Can("role:save");
+    bool canGrant = Can("role:grant");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-shield-lock"></i>角色列表</h3>
+        <div class="d-flex gap-2 align-items-center">
+            <span style="font-size:12.5px;color:#94a3b8;">「超级管理员」内置不可删，拥有全部权限</span>
+            @if (canSave)
+            {
+                <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增角色</button>
+            }
+        </div>
+    </div>
+    <div class="wsy-card-body p-0">
+        <table class="wsy-table">
+            <thead>
+                <tr>
+                    <th>排序</th>
+                    <th>角色名称</th>
+                    <th>角色编码</th>
+                    <th>备注</th>
+                    <th>状态</th>
+                    <th style="width:170px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in data)
+                {
+                    <tr>
+                        <td style="color:#94a3b8;">@item.Sort</td>
+                        <td><strong>@item.RoleName</strong></td>
+                        <td><code style="color:#2563eb;">@item.RoleCode</code></td>
+                        <td style="font-size:12.5px;color:#475569;">@item.Remark</td>
+                        <td>
+                            @if (item.Status == 1)
+                            {
+                                <span class="wsy-tag green">启用</span>
+                            }
+                            else
+                            {
+                                <span class="wsy-tag gray">停用</span>
+                            }
+                        </td>
+                        <td>
+                            @if (canGrant)
+                            {
+                                <button class="wsy-link-btn btn-grant" data-id="@item.Id" data-name="@item.RoleName">分配权限</button>
+                            }
+                            @if (canSave)
+                            {
+                                <button class="wsy-link-btn btn-edit" data-id="@item.Id">编辑</button>
+                                <button class="wsy-link-btn danger btn-del" data-id="@item.Id" data-name="@item.RoleName">删除</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 角色编辑 -->
+<div class="modal fade" id="roleModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="roleModalTitle">新增角色</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="roleId" value="0" />
+                <div class="mb-3">
+                    <label class="form-label"><span style="color:#dc2626;">*</span> 角色名称</label>
+                    <input type="text" class="form-control" id="roleName" maxlength="50" placeholder="例如：车间主任" />
+                </div>
+                <div class="row">
+                    <div class="col-6">
+                        <div class="mb-3">
+                            <label class="form-label">角色编码</label>
+                            <input type="text" class="form-control" id="roleCode" maxlength="50" placeholder="如 Manager" />
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="mb-3">
+                            <label class="form-label">排序</label>
+                            <input type="number" class="form-control" id="roleSort" value="0" />
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" id="roleStatus">
+                                <option value="1">启用</option>
+                                <option value="0">停用</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">备注</label>
+                    <input type="text" class="form-control" id="roleRemark" maxlength="500" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary btn-sm" id="btnSaveRole">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 权限分配 -->
+<div class="modal fade" id="grantModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="grantTitle">分配权限</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="grantRoleId" value="0" />
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div style="font-size:12.5px;color:#64748b;">
+                        勾选菜单决定左侧能看到什么，勾选按钮决定页面里能点什么。
+                    </div>
+                    <div>
+                        <button type="button" class="wsy-link-btn" id="btnGrantAll">全选</button>
+                        <button type="button" class="wsy-link-btn" id="btnGrantNone">全不选</button>
+                    </div>
+                </div>
+                <div class="wsy-tree" id="menuTree"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary btn-sm" id="btnSaveGrant">保存权限</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var allMenus = @Html.Raw(ViewBag.MenuJson ?? "[]");
+
+            var roleModal = new bootstrap.Modal(document.getElementById('roleModal'));
+            var grantModal = new bootstrap.Modal(document.getElementById('grantModal'));
+
+            /* ---------- 菜单树渲染 ---------- */
+
+            function buildTree(parentId, container, level) {
+                allMenus.filter(function (m) { return m.parentId === parentId; })
+                        .sort(function (a, b) { return a.id - b.id; })
+                        .forEach(function (menu) {
+                            var node = document.createElement('div');
+                            node.className = 'wsy-tree-node';
+
+                            var label = '<label class="form-check">'
+                                      + '<input class="form-check-input menu-check" type="checkbox" value="' + menu.id + '" data-id="' + menu.id + '" />'
+                                      + '<span class="form-check-label" style="font-size:13px;">'
+                                      + wsy.escape(menu.name)
+                                      + (menu.type === 2 ? ' <span style="color:#94a3b8;font-size:11px;">[按钮]</span>' : '')
+                                      + (menu.code ? ' <code style="color:#94a3b8;font-size:11px;">' + wsy.escape(menu.code) + '</code>' : '')
+                                      + '</span></label>';
+
+                            node.innerHTML = label;
+
+                            var children = allMenus.filter(function (m) { return m.parentId === menu.id; });
+                            if (children.length > 0) {
+                                var childBox = document.createElement('div');
+                                childBox.className = 'wsy-tree-children';
+                                node.appendChild(childBox);
+                                buildTree(menu.id, childBox, level + 1);
+                            }
+
+                            container.appendChild(node);
+                        });
+            }
+
+            buildTree(0, document.getElementById('menuTree'), 0);
+
+            /**
+             * 勾选父节点时连带勾选所有子节点，取消同理。
+             * 这样用户不用一层层点。
+             */
+            document.getElementById('menuTree').addEventListener('change', function (e) {
+                var check = e.target.closest('.menu-check');
+                if (!check) return;
+
+                var id = parseInt(check.getAttribute('data-id'), 10);
+                var node = check.closest('.wsy-tree-node');
+                var children = node.querySelectorAll('.menu-check');
+
+                for (var i = 0; i < children.length; i++) {
+                    if (children[i] !== check) children[i].checked = check.checked;
+                }
+            });
+
+            function setChecked(ids) {
+                var checks = document.querySelectorAll('.menu-check');
+                for (var i = 0; i < checks.length; i++) {
+                    checks[i].checked = ids && ids.indexOf(parseInt(checks[i].value, 10)) >= 0;
+                }
+            }
+
+            function getChecked() {
+                var checks = document.querySelectorAll('.menu-check:checked');
+                var ids = [];
+                for (var i = 0; i < checks.length; i++) ids.push(checks[i].value);
+                return ids.join(',');
+            }
+
+            /* ---------- 角色增改 ---------- */
+
+            var addBtn = document.getElementById('btnAdd');
+            if (addBtn) {
+                addBtn.addEventListener('click', function () {
+                    document.getElementById('roleId').value = '0';
+                    document.getElementById('roleName').value = '';
+                    document.getElementById('roleCode').value = '';
+                    document.getElementById('roleSort').value = '0';
+                    document.getElementById('roleStatus').value = '1';
+                    document.getElementById('roleRemark').value = '';
+                    document.getElementById('roleModalTitle').textContent = '新增角色';
+                    roleModal.show();
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                var editBtn = e.target.closest('.btn-edit');
+                if (editBtn) {
+                    wsy.get('/System/RoleGet', { id: editBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code !== 0) { wsy.error(res.message); return; }
+
+                        var r = res.data.role;
+                        document.getElementById('roleId').value = r.id;
+                        document.getElementById('roleName').value = r.roleName;
+                        document.getElementById('roleCode').value = r.roleCode || '';
+                        document.getElementById('roleSort').value = r.sort;
+                        document.getElementById('roleStatus').value = r.status;
+                        document.getElementById('roleRemark').value = r.remark || '';
+                        document.getElementById('roleModalTitle').textContent = '编辑角色';
+                        roleModal.show();
+                    });
+                    return;
+                }
+
+                var grantBtn = e.target.closest('.btn-grant');
+                if (grantBtn) {
+                    var roleId = grantBtn.getAttribute('data-id');
+                    document.getElementById('grantRoleId').value = roleId;
+                    document.getElementById('grantTitle').textContent = '分配权限 - ' + grantBtn.getAttribute('data-name');
+
+                    wsy.get('/System/RoleMenuIds', { id: roleId }).then(function (res) {
+                        setChecked(res.code === 0 ? res.data : []);
+                        grantModal.show();
+                    });
+                    return;
+                }
+
+                var delBtn = e.target.closest('.btn-del');
+                if (delBtn) {
+                    if (!window.confirm('确定删除角色「' + delBtn.getAttribute('data-name') + '」吗？')) return;
+
+                    wsy.post('/System/RoleDelete', { id: delBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code === 0) {
+                            wsy.ok(res.message);
+                            setTimeout(function () { window.location.reload(); }, 500);
+                        } else {
+                            wsy.error(res.message);
+                        }
+                    });
+                }
+            });
+
+            document.getElementById('btnSaveRole').addEventListener('click', function () {
+                var roleName = document.getElementById('roleName').value.trim();
+                if (!roleName) { wsy.error('请填写角色名称'); return; }
+
+                var btn = this;
+                btn.disabled = true;
+
+                wsy.post('/System/RoleSave', {
+                    Id: document.getElementById('roleId').value,
+                    RoleName: roleName,
+                    RoleCode: document.getElementById('roleCode').value.trim(),
+                    Sort: document.getElementById('roleSort').value,
+                    Status: document.getElementById('roleStatus').value,
+                    Remark: document.getElementById('roleRemark').value.trim()
+                }).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) {
+                        wsy.ok('保存成功');
+                        setTimeout(function () { window.location.reload(); }, 500);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () { btn.disabled = false; });
+            });
+
+            /* ---------- 保存授权 ---------- */
+
+            document.getElementById('btnGrantAll').addEventListener('click', function () {
+                var checks = document.querySelectorAll('.menu-check');
+                for (var i = 0; i < checks.length; i++) checks[i].checked = true;
+            });
+
+            document.getElementById('btnGrantNone').addEventListener('click', function () {
+                var checks = document.querySelectorAll('.menu-check');
+                for (var i = 0; i < checks.length; i++) checks[i].checked = false;
+            });
+
+            document.getElementById('btnSaveGrant').addEventListener('click', function () {
+                var roleId = document.getElementById('grantRoleId').value;
+                var ids = getChecked();
+
+                var btn = this;
+                btn.disabled = true;
+
+                wsy.post('/System/RoleGrant', { roleId: roleId, menuIds: ids }).then(function (res) {
+                    btn.disabled = false;
+                    if (res.code === 0) {
+                        wsy.ok('权限已保存，相关用户刷新后生效');
+                        setTimeout(function () { window.location.reload(); }, 700);
+                    } else {
+                        wsy.error(res.message);
+                    }
+                }).catch(function () { btn.disabled = false; });
+            });
+        })();
+    </script>
+}

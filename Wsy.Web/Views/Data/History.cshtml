@@ -1,0 +1,447 @@
+@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "历史数据";
+    var devices = ViewBag.Devices as List<DeviceListView> ?? new List<DeviceListView>();
+    var types = ViewBag.Types as List<Wsy.Domain.Entitys.Monitor.MON_Type> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
+    int deviceId = ViewBag.DeviceId == null ? 0 : (int)ViewBag.DeviceId;
+    int firstTypeId = ViewBag.FirstTypeId == null ? 0 : (int)ViewBag.FirstTypeId;
+}
+
+<div class="wsy-card history-filter-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div style="flex:0 0 220px;">
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">设备</label>
+                <select class="form-select form-select-sm" id="filterDevice">
+                    <option value="0">请选择设备</option>
+                    @foreach (var device in devices)
+                    {
+                        <option value="@device.Id" @(deviceId == device.Id ? "selected" : "")>
+                            @device.DeviceName（@device.DeviceNo）
+                        </option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">开始时间</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="filterBegin" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">结束时间</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="filterEnd" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnSearch"><i class="bi bi-search me-1"></i>查询</button>
+                @if (Can("data:export"))
+                {
+                    <button class="btn btn-sm btn-outline-success ms-1" id="btnExport"><i class="bi bi-file-earmark-excel me-1"></i>导出 Excel</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* 变化曲线卡片 · 界面暂不需要曲线图，整体注释保留
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-graph-up"></i>变化曲线</h3>
+    </div>
+    <div class="wsy-card-body">
+        <div style="height:280px;position:relative;">
+            <canvas id="chart"></canvas>
+        </div>
+    </div>
+</div>
+
+*@
+<div class="wsy-card history-list-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-table"></i>数据明细</h3>
+        <span style="font-size:12.5px;color:#94a3b8;" id="totalTip"></span>
+    </div>
+    <div class="wsy-card-body p-0 history-list-body">
+        <div id="tableWrap">
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>请选择设备并查询</div>
+        </div>
+        <div class="wsy-pager" id="pager" style="display:none;">
+            <span id="pagerInfo"></span>
+            <div class="wsy-pager-btns" id="pagerBtns"></div>
+        </div>
+    </div>
+</div>
+
+@if (ViewBag.CanEdit == true)
+{
+    <div class="modal fade" id="editValueModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-pencil-square me-1"></i>修改数据</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">数据点</label>
+                        <div id="editTarget" style="font-size:13px;color:#475569;"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="mb-3">
+                                <label class="form-label">原值</label>
+                                <input type="text" class="form-control form-control-sm" id="editOld" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="mb-3">
+                                <label class="form-label"><span style="color:#dc2626;">*</span> 新值</label>
+                                <input type="text" class="form-control form-control-sm" id="editNew" placeholder="修改后的数值" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label"><span style="color:#dc2626;">*</span> 修改原因</label>
+                        <input type="text" class="form-control form-control-sm" id="editReason" maxlength="200"
+                               placeholder="如：探头校准误差，按标准表修正" />
+                        <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;">
+                            必填。会写入审计日志，谁在什么时候把什么值改成了什么，都能查
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnDoEdit">确认修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* 可编辑的数值格子：鼠标移上去显示虚线框和铅笔，提示能点 */
+        td.num.editable { cursor: pointer; border-bottom: 1px dashed #cbd5e1; }
+        td.num.editable:hover { background: #eff6ff; color: #2563eb; }
+    </style>
+}
+
+@section scripts {
+    @* <script src="~/Content/lib/chart.umd.min.js"></script> 曲线图已隐藏 *@
+    <script>
+        (function () {
+            var chart = null;
+            var pageIndex = 1;
+            var pageSize = 100;   // 一行对应一个时间点（含温度+湿度两个指标），100 行 ≈ 50 个时间点
+            var canEdit = @(ViewBag.CanEdit == true ? "true" : "false");   // 只有母账户才能改数据
+
+            function defaultTimeRange() {
+                var now = new Date();
+                var begin = new Date(now.getTime() - 12 * 3600 * 1000);
+
+                function fmt(d) {
+                    function p(n) { return n < 10 ? '0' + n : '' + n; }
+                    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+                         + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+                }
+
+                document.getElementById('filterBegin').value = fmt(begin);
+                document.getElementById('filterEnd').value = fmt(now);
+            }
+
+            // 选了设备就直接查（指标筛选已去掉，一次显示该设备全部指标的温湿度）
+            document.getElementById('filterDevice').addEventListener('change', function () {
+                if (!this.value || this.value === '0') return;
+                load();
+            });
+
+            /* 曲线图已按需求隐藏（2026-11-04）。需要恢复时删掉本段首尾的注释标记即可
+            function loadChart() {
+                var deviceId = document.getElementById('filterDevice').value;
+                var typeId = document.getElementById('filterType').value;
+                var begin = document.getElementById('filterBegin').value;
+                var end = document.getElementById('filterEnd').value;
+
+                if (!deviceId || deviceId === '0' || !typeId || typeId === '0') return;
+
+                wsy.get('/Data/ChartData', {
+                    deviceId: deviceId,
+                    monTypeId: typeId,
+                    beginTime: begin,
+                    endTime: end
+                }).then(function (res) {
+                    if (res.code !== 0) return;
+
+                    var labels = res.data.labels || [];
+                    var values = res.data.values || [];
+
+                    if (chart) { chart.destroy(); }
+
+                    var ctx = document.getElementById('chart').getContext('2d');
+                    chart = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: '监测值',
+                                data: values,
+                                borderColor: '#2563eb',
+                                backgroundColor: 'rgba(37,99,235,.08)',
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                pointHoverRadius: 4,
+                                fill: true,
+                                tension: .25
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function (c) { return '数值：' + c.parsed.y; }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { display: false },
+                                    ticks: { maxTicksLimit: 12, font: { size: 11 }, color: '#94a3b8' }
+                                },
+                                y: {
+                                    grid: { color: '#f1f5f9' },
+                                    ticks: { font: { size: 11 }, color: '#94a3b8' }
+                                }
+                            }
+                        }
+                    });
+                }).catch(function () { });
+            }
+            */
+
+            function loadTable() {
+                var deviceId = document.getElementById('filterDevice').value;
+                var begin = document.getElementById('filterBegin').value;
+                var end = document.getElementById('filterEnd').value;
+                var wrap = document.getElementById('tableWrap');
+
+                if (!deviceId || deviceId === '0') {
+                    wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-inbox"></i>请选择设备并查询</div>';
+                    document.getElementById('pager').style.display = 'none';
+                    return;
+                }
+
+                // 不传 monTypeId = 查该设备全部启用指标
+                wsy.get('/Data/HistoryData', {
+                    deviceId: deviceId,
+                    beginTime: begin,
+                    endTime: end,
+                    pageIndex: pageIndex,
+                    pageSize: pageSize
+                }).then(function (res) {
+                    if (res.code !== 0) return;
+
+                    var data = res.data;
+
+                    if (!data.items || !data.items.length) {
+                        wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-inbox"></i>该时间段没有数据</div>';
+                        document.getElementById('pager').style.display = 'none';
+                        document.getElementById('totalTip').textContent = '';
+                        return;
+                    }
+
+                    // 后端按「一行一个指标值」返回，这里按采集时间归并成「一行一个时间点」，
+                    // 每个指标占一列，表头用指标名（带单位）
+                    var timeMap = {};
+                    var order = [];
+                    var units = {};
+                    var digits = {};
+                    var typeIds = {};
+
+                    data.items.forEach(function (row) {
+                        var key = row.collectTime;
+                        if (!timeMap[key]) {
+                            timeMap[key] = { time: key, vals: {}, ids: {} };
+                            order.push(key);
+                        }
+                        var name = row.typeName || ('指标' + row.monTypeId);
+                        if (!units[name]) {
+                            units[name] = row.unit || '';
+                            digits[name] = row.decimalDigits === undefined || row.decimalDigits === null ? 1 : row.decimalDigits;
+                            typeIds[name] = row.monTypeId;
+                        }
+                        timeMap[key].vals[name] = row.value;
+                        timeMap[key].ids[name] = row.id;
+                    });
+
+                    var cols = [];
+                    data.items.forEach(function (row) {
+                        var name = row.typeName || ('指标' + row.monTypeId);
+                        if (cols.indexOf(name) < 0) cols.push(name);
+                    });
+
+                    var html = '<table class="wsy-table"><thead><tr><th>采集时间</th>';
+                    cols.forEach(function (c) {
+                        html += '<th>' + wsy.escape(c) + '</th>';
+                    });
+                    html += '</tr></thead><tbody>';
+
+                    order.forEach(function (key) {
+                        var r = timeMap[key];
+                        html += '<tr><td style="white-space:nowrap;">' + wsy.escape(r.time) + '</td>';
+                        cols.forEach(function (c) {
+                            var v = r.vals[c];
+                            if (v === undefined || v === null) {
+                                html += '<td class="num" style="color:#cbd5e1;">—</td>';
+                            } else {
+                                var d = digits[c] === undefined ? 1 : digits[c];
+                                var cellCls = 'num' + (canEdit ? ' editable' : '');
+                                var cellAttr = canEdit
+                                    ? ' data-id="' + r.ids[c] + '" data-mtid="' + typeIds[c] + '" data-time="' + wsy.escape(r.time) + '" data-val="' + v + '" data-name="' + wsy.escape(c) + '"'
+                                    : '';
+                                html += '<td class="' + cellCls + '"' + cellAttr + '>' + Number(v).toFixed(d)
+                                     + ' <span style="color:#94a3b8;font-weight:400;">'
+                                     + wsy.escape(units[c] || '') + '</span></td>';
+                            }
+                        });
+                        html += '</tr>';
+                    });
+
+                    html += '</tbody></table>';
+                    wrap.innerHTML = html;
+
+                    document.getElementById('totalTip').textContent =
+                        '共 ' + order.length + ' 个时间点（' + data.total + ' 条记录）';
+
+                    renderPager(data);
+                }).catch(function () { });
+            }
+
+            function renderPager(data) {
+                var pager = document.getElementById('pager');
+                pager.style.display = 'flex';
+                document.getElementById('pagerInfo').textContent =
+                    '第 ' + data.pageIndex + ' / ' + (data.pageCount || 1) + ' 页，共 ' + data.total + ' 条';
+
+                var btns = document.getElementById('pagerBtns');
+                var html = '';
+
+                html += '<button ' + (data.pageIndex <= 1 ? 'disabled' : '') + ' data-page="' + (data.pageIndex - 1) + '">上一页</button>';
+
+                var start = Math.max(1, data.pageIndex - 2);
+                var end = Math.min(data.pageCount, start + 4);
+                for (var i = start; i <= end; i++) {
+                    html += '<button class="' + (i === data.pageIndex ? 'active' : '') + '" data-page="' + i + '">' + i + '</button>';
+                }
+
+                html += '<button ' + (data.pageIndex >= data.pageCount ? 'disabled' : '') + ' data-page="' + (data.pageIndex + 1) + '">下一页</button>';
+                btns.innerHTML = html;
+
+                var buttons = btns.querySelectorAll('button[data-page]');
+                for (var j = 0; j < buttons.length; j++) {
+                    buttons[j].addEventListener('click', function () {
+                        var p = parseInt(this.getAttribute('data-page'), 10);
+                        if (p > 0 && p !== pageIndex) {
+                            pageIndex = p;
+                            loadTable();
+                        }
+                    });
+                }
+            }
+
+            function load() {
+                pageIndex = 1;
+                // loadChart();  // 曲线图已按需求隐藏
+                loadTable();
+            }
+
+            document.getElementById('btnSearch').addEventListener('click', load);
+
+            var exportBtn = document.getElementById('btnExport');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', function () {
+                    var deviceId = document.getElementById('filterDevice').value;
+                    if (!deviceId || deviceId === '0') { wsy.error('请先选择设备'); return; }
+
+                    var params = 'deviceId=' + encodeURIComponent(deviceId)
+                               + '&beginTime=' + encodeURIComponent(document.getElementById('filterBegin').value || '')
+                               + '&endTime=' + encodeURIComponent(document.getElementById('filterEnd').value || '');
+                    window.location.href = '/Data/Export?' + params;
+                });
+            }
+
+            defaultTimeRange();
+
+            if (document.getElementById('filterDevice').value !== '0') {
+                load();
+            }
+        })();
+    </script>
+
+    @if (ViewBag.CanEdit == true)
+    {
+        <script>
+            (function () {
+                // 点表格里的数值格子改数据（只对母账户渲染，其他角色没有 editable 类，点不动）
+                var wrapEl = document.getElementById('tableWrap');
+                var modalEl = document.getElementById('editValueModal');
+                if (!wrapEl || !modalEl) return;
+
+                var modal = new bootstrap.Modal(modalEl);
+                var current = null;
+
+                wrapEl.addEventListener('click', function (e) {
+                    var cell = e.target.closest('td.editable');
+                    if (!cell) return;
+
+                    current = {
+                        id: cell.getAttribute('data-id'),
+                        monTypeId: cell.getAttribute('data-mtid'),
+                        time: cell.getAttribute('data-time'),
+                        oldValue: cell.getAttribute('data-val'),
+                        name: cell.getAttribute('data-name')
+                    };
+
+                    document.getElementById('editTarget').textContent =
+                        current.name + ' · ' + current.time;
+                    document.getElementById('editOld').value = current.oldValue;
+                    document.getElementById('editNew').value = '';
+                    document.getElementById('editReason').value = '';
+                    modal.show();
+                });
+
+                document.getElementById('btnDoEdit').addEventListener('click', function () {
+                    if (!current) return;
+
+                    var newRaw = document.getElementById('editNew').value.trim();
+                    var reason = document.getElementById('editReason').value.trim();
+
+                    if (newRaw === '') { wsy.error('请填写新值'); return; }
+                    if (!/^-?\d+(\.\d+)?$/.test(newRaw)) { wsy.error('新值必须是数字'); return; }
+                    if (!reason) { wsy.error('必须填写修改原因'); return; }
+                    if (Number(newRaw) === Number(current.oldValue)) { wsy.error('新值和原值一样'); return; }
+
+                    var btn = this;
+                    btn.disabled = true;
+
+                    wsy.post('/Data/EditHistoryValue', {
+                        id: current.id,
+                        deviceId: document.getElementById('filterDevice').value,
+                        monTypeId: current.monTypeId,
+                        collectTime: current.time,
+                        newValue: newRaw,
+                        reason: reason
+                    }).then(function (res) {
+                        btn.disabled = false;
+                        if (res.code === 0) {
+                            modal.hide();
+                            wsy.ok(res.message || '已修改');
+                            load();
+                        } else {
+                            wsy.error(res.message);
+                        }
+                    }).catch(function () { btn.disabled = false; });
+                });
+            })();
+        </script>
+    }
+}
