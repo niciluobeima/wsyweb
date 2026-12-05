@@ -8,3 +8,13 @@ packages/
 *.pdb
 *.cache
 node_modules/
+
+# ASP.NET 视图预编译的临时产物（跑 aspnet_compiler 校验 .cshtml 时生成，
+# 目录名是把工具自身路径转义后的结果，跟项目源码无关，不要提交）
+_users_administrator_*/
+
+# 迁移前的本地快照（含旧版本源码与库导出，体积大，不入库）
+backup/
+
+# AI 协作工具的工作记录，不随项目分发
+.workbuddy/
