@@ -1,23 +1,45 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net48</TargetFramework>
+    <!-- 原代码用了 `using var`、文件范围命名空间等语法糖。这些都是编译器层面的，
+         不依赖 .NET 8 运行时，net48 配 latest 可以直接编译，不用改写结构。
+         注意：record / init 这类需要运行时类型（IsExternalInit）的语法仍然不行。 -->
+    <LangVersion>latest</LangVersion>
+    <OutputType>Exe</OutputType>
     <RootNamespace>Wsy.Job</RootNamespace>
     <AssemblyName>Wsy.Job</AssemblyName>
-    <OutputType>Exe</OutputType>
-    <UserSecretsId>wsy-job-envmon</UserSecretsId>
-    <!-- 本项目只跑 Windows，事件日志 API 的平台告警无意义，关掉 -->
+    <Nullable>disable</Nullable>
+    <!-- 本项目只跑 Windows，服务相关 API 的平台告警无意义 -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
-    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
+    <!-- 复用 LogHelper：按天切分的文件日志，与 Web 端日志格式一致 -->
+    <ProjectReference Include="..\Wsy.Common\Wsy.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.35" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageReference Include="MySql.Data" Version="8.0.33" />
+    <!-- 原代码用的 System.Text.Json 在 net48 上要带一串传递依赖 + bindingRedirect，
+         改用项目里已有的 Newtonsoft，net48 原生友好 -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.ServiceProcess" />
+    <!-- net48 里 HttpClient 不在默认引用集合里，要显式引 -->
+    <Reference Include="System.Net.Http" />
+    <!-- Dapper 的非泛型 QueryAsync 返回 dynamic，net48 需要这个才能编译 dynamic 成员访问
+         （net8 的 SDK 是隐式引用的，所以原来没写） -->
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <PropertyGroup>

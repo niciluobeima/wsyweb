@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -86,11 +86,17 @@ namespace Wsy.Domain.Entitys.Monitor
         public DateTime? InstallDate { get; set; }
 
         /// <summary>
-        /// 期望上报周期（秒）。null 表示不限，用设备出厂设置。
-        /// 说明：这个值是「希望设备多久上报一次」，需要固件支持远程下发才会真正改变设备行为；
-        /// 当前仅作为配置记录保存，下发通道做好后由定时任务推给设备。
+        /// 设定的上报周期（秒）—— 软件（上位机）给这台设备设的，null 表示用设备出厂设置。
+        /// 注意：这一列只是「设定值」，要真正改变设备行为需要下发通道（Modbus 写保持寄存器），
+        /// 下发通道做好之前它只是一条配置记录。
         /// </summary>
         public int? UploadIntervalSeconds { get; set; }
+
+        /// <summary>
+        /// 实测上报周期（秒）—— 采集服务按设备实际到达间隔自动测算，只读。
+        /// 用来核对「设定值到底生效没有」：设定 30 秒但实测 6 秒，说明设备还在按老周期报。
+        /// </summary>
+        public int? MeasuredIntervalSeconds { get; set; }
 
         /// <summary>1 启用 / 0 停用</summary>
         public int Status { get; set; }
@@ -130,6 +136,7 @@ namespace Wsy.Domain.Entitys.Monitor
         /// 补偿值：实际值 = 采集值 + 本值。用于传感器校准，
         /// 比如表显示偏高 0.5 就填 -0.5。null 或 0 表示不补偿。
         /// </summary>
+        [Column("OffsetValue")]
         public decimal? Offset { get; set; }
 
         /// <summary>展示排序</summary>

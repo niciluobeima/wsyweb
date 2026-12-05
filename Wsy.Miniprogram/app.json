@@ -4,7 +4,9 @@
     "pages/device/index",
     "pages/device/detail",
     "pages/alarm/index",
-    "pages/mine/index"
+    "pages/alarm/detail",
+    "pages/mine/index",
+    "pages/profile/index"
   ],
   "window": {
     "backgroundTextStyle": "light",

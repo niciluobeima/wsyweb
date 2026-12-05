@@ -1,0 +1,41 @@
+.kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 14rpx 0;
+  font-size: 26rpx;
+  color: #334155;
+}
+
+.kv + .kv {
+  border-top: 1rpx solid #f1f5f9;
+}
+
+.kv-label {
+  color: #94a3b8;
+  flex: 0 0 auto;
+  margin-right: 24rpx;
+}
+
+.kv-value {
+  text-align: right;
+  word-break: break-all;
+}
+
+.kv-value.strong {
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.btn-mini.wide {
+  flex: 1;
+  text-align: center;
+  padding: 22rpx 0;
+  font-size: 28rpx;
+}

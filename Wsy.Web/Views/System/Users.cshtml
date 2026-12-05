@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "用户管理";
     var data = ViewBag.Data as List<Wsy.Domain.Entitys.System.SYS_User> ?? new List<Wsy.Domain.Entitys.System.SYS_User>();
     var roles = ViewBag.Roles as List<Wsy.Domain.Entitys.System.SYS_Role> ?? new List<Wsy.Domain.Entitys.System.SYS_Role>();
@@ -7,13 +7,24 @@
     bool canEdit = Can("user:edit");
     bool canDelete = Can("user:delete");
     bool canReset = Can("user:reset");
+
+    // 分页（服务端渲染）：用户多了必须分页，否则整页滚很久、表头也滚走
+    int pageIndex = ViewBag.PageIndex ?? 1;
+    int pageCount = ViewBag.PageCount ?? 1;
+    int total = ViewBag.Total ?? 0;
+    int pageStart = System.Math.Max(1, pageIndex - 2);
+    int pageEnd = System.Math.Min(pageCount, pageStart + 4);
+
+    // 订阅额度：UserId → 剩余可推送次数（没有订阅记录的人不在字典里）
+    var remainMap = ViewBag.RemainMap as System.Collections.Generic.Dictionary<int, int>
+                    ?? new System.Collections.Generic.Dictionary<int, int>();
 }
 
 <div class="wsy-card">
     <div class="wsy-card-body">
         <form class="wsy-filter" method="get" action="/System/Users">
             <div style="flex:1 1 220px;">
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">关键字</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">关键字</label>
                 <input type="text" class="form-control form-control-sm" name="keyword" value="@keyword" placeholder="账号 / 姓名 / 手机号" />
             </div>
             <div>
@@ -23,7 +34,7 @@
     </div>
 </div>
 
-<div class="wsy-card">
+<div class="wsy-card is-main-card">
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-people"></i>用户列表</h3>
         @if (canAdd)
@@ -45,6 +56,9 @@
                         <th>姓名</th>
                         <th>手机号</th>
                         <th>角色</th>
+                        <th>报警层级</th>
+                        <th style="width:90px;">使用端</th>
+                        <th style="width:90px;">订阅额度</th>
                         <th>状态</th>
                         <th>最后登录</th>
                         <th style="width:150px;">操作</th>
@@ -61,9 +75,69 @@
                                     <span class="wsy-tag blue" style="margin-left:4px;">内置</span>
                                 }
                             </td>
-                            <td>@item.RealName</td>
+                            <td>
+                                @(string.IsNullOrEmpty(item.RealName) ? "—" : item.RealName)
+                                @{
+                                    // 待完善：微信自助注册出来的号没有真实姓名和手机号，
+                                    // 管理员看到这个标记才知道要补资料、分配层级
+                                    bool incomplete = string.IsNullOrEmpty(item.Phone)
+                                                      || string.IsNullOrEmpty(item.RealName)
+                                                      || item.RealName == "微信用户";
+                                }
+                                @if (incomplete)
+                                {
+                                    <span class="wsy-tag amber" style="margin-left:4px;"
+                                          title="缺姓名或手机号：微信自助注册的号，需补充资料并分配报警层级">待完善</span>
+                                }
+                            </td>
                             <td>@item.Phone</td>
-                            <td style="font-size:12.5px;color:#475569;">@(string.IsNullOrEmpty(item.RoleNames) ? "—" : item.RoleNames)</td>
+                            <td style="font-size:12.5px;color:var(--wsy-text-soft);">@(string.IsNullOrEmpty(item.RoleNames) ? "—" : item.RoleNames)</td>
+                            <td>
+                                @if (string.IsNullOrEmpty(item.AlertLevelName))
+                                {
+                                    <span style="font-size:12.5px;color:var(--wsy-text-soft);" title="没有报警层级，收不到报警推送">未设置</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag blue">@item.AlertLevelName</span>
+                                }
+                            </td>
+                            <td>
+                                @if (item.AllowWebLogin && item.MiniBound)
+                                {
+                                    <span class="wsy-tag green" title="可登录后台，也已绑定微信">双端</span>
+                                }
+                                else if (item.AllowWebLogin)
+                                {
+                                    <span class="wsy-tag blue" title="可登录后台，还没绑微信">仅后台</span>
+                                }
+                                else if (item.MiniBound)
+                                {
+                                    <span class="wsy-tag gray" title="只能用小程序，不能登录后台（编辑里可开通）">仅小程序</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag red" title="既不能登后台，也没绑微信 —— 这个账号目前用不了">未启用</span>
+                                }
+                            </td>
+                            <td>
+                                @{
+                                    int remain;
+                                    bool hasSub = remainMap.TryGetValue(item.Id, out remain);
+                                }
+                                @if (!hasSub)
+                                {
+                                    <span style="font-size:12.5px;color:var(--wsy-text-dim);" title="没有订阅记录，收不到报警推送">—</span>
+                                }
+                                else if (remain > 0)
+                                {
+                                    <span style="color:var(--wsy-success);font-weight:600;">@remain 次</span>
+                                }
+                                else
+                                {
+                                    <span style="font-size:12.5px;color:var(--wsy-muted);" title="额度用完了，用户需在小程序里再点一次订阅">0 次</span>
+                                }
+                            </td>
                             <td>
                                 @if (item.Status == 1)
                                 {
@@ -74,11 +148,11 @@
                                     <span class="wsy-tag gray">停用</span>
                                 }
                             </td>
-                            <td style="font-size:12.5px;color:#6b7280;white-space:nowrap;">
+                            <td style="font-size:12.5px;color:var(--wsy-muted);white-space:nowrap;">
                                 @(item.LastLoginTime.HasValue ? item.LastLoginTime.Value.ToString("MM-dd HH:mm") : "—")
                                 @if (!string.IsNullOrEmpty(item.LastLoginIp))
                                 {
-                                    <span style="color:#94a3b8;">@item.LastLoginIp</span>
+                                    <span style="color:var(--wsy-text-dim);">@item.LastLoginIp</span>
                                 }
                             </td>
                             <td>
@@ -90,6 +164,14 @@
                                 {
                                     <button class="wsy-link-btn btn-reset" data-id="@item.Id" data-name="@item.UserName">重置密码</button>
                                 }
+                                @if (canEdit)
+                                {
+                                    <button class="wsy-link-btn btn-bindcode" data-id="@item.Id" data-name="@item.UserName">绑定码</button>
+                                }
+                                @if (canEdit && !string.IsNullOrEmpty(item.OpenId))
+                                {
+                                    <button class="wsy-link-btn btn-unbind" data-id="@item.Id" data-name="@item.UserName">解绑微信</button>
+                                }
                                 @if (canDelete)
                                 {
                                     <button class="wsy-link-btn danger btn-del" data-id="@item.Id" data-name="@item.UserName">删除</button>
@@ -100,6 +182,22 @@
                 </tbody>
             </table>
         }
+    </div>
+
+    <div class="wsy-pager" id="pager">
+        <span style="font-size:12.5px;color:var(--wsy-muted);">
+            共 @total 条@(total > 0 ? "，第 " + pageIndex + " / " + pageCount + " 页" : "")
+        </span>
+        <div class="wsy-pager-btns">
+            <button data-page="1" @(pageIndex <= 1 ? "disabled" : "")>首页</button>
+            <button data-page="@(pageIndex - 1)" @(pageIndex <= 1 ? "disabled" : "")>上一页</button>
+            @for (int i = pageStart; i <= pageEnd; i++)
+            {
+                <button class="@(i == pageIndex ? "active" : "")" data-page="@i">@i</button>
+            }
+            <button data-page="@(pageIndex + 1)" @(pageIndex >= pageCount ? "disabled" : "")>下一页</button>
+            <button data-page="@pageCount" @(pageIndex >= pageCount ? "disabled" : "")>末页</button>
+        </div>
     </div>
 </div>
 
@@ -115,8 +213,11 @@
                 <div class="row">
                     <div class="col-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 登录账号</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 登录账号</label>
                             <input type="text" class="form-control" id="userName" maxlength="50" />
+                            <div id="userNameTip" style="display:none;font-size:11.5px;color:var(--wsy-text-dim);margin-top:4px;">
+                                账号是登录凭据，建好后不可修改
+                            </div>
                         </div>
                     </div>
                     <div class="col-6">
@@ -127,8 +228,8 @@
                     </div>
                     <div class="col-6">
                         <div class="mb-3">
-                            <label class="form-label">手机号</label>
-                            <input type="text" class="form-control" id="phone" maxlength="20" />
+                            <label class="form-label">手机号<span style="color:var(--wsy-danger);">*</span></label>
+                            <input type="text" class="form-control" id="phone" maxlength="20" placeholder="小程序用手机号登录，必须填" />
                         </div>
                     </div>
                     <div class="col-6">
@@ -153,6 +254,20 @@
                             </select>
                         </div>
                     </div>
+                    <div class="col-6">
+                        <div class="mb-3">
+                            <label class="form-label">账号类型</label>
+                            <div class="form-check form-switch" style="padding-top:6px;">
+                                <input class="form-check-input" type="checkbox" id="allowWebLogin" />
+                                <label class="form-check-label" for="allowWebLogin" style="font-size:13px;">
+                                    允许登录 Web 后台
+                                </label>
+                            </div>
+                            <div class="wsy-form-tip">
+                                关闭后只能在小程序里用微信手机号登录，不需要密码
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="mb-2">
@@ -170,17 +285,17 @@
                             }
                         }
                     </select>
-                    <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">
+                    <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">
                         报警按层级从低到高推送；手机号必填才能收短信
                     </div>
                 </div>
 
                 <div class="mb-2">
                     <label class="form-label">所属角色</label>
-                    <div style="border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;">
+                    <div style="border:1px solid var(--wsy-border);border-radius:8px;padding:10px 12px;">
                         @if (roles.Count == 0)
                         {
-                            <span style="color:#94a3b8;font-size:13px;">还没有角色，请先到「角色权限」创建</span>
+                            <span style="color:var(--wsy-text-dim);font-size:13px;">还没有角色，请先到「角色权限」创建</span>
                         }
                         else
                         {
@@ -192,6 +307,32 @@
                                 </div>
                             }
                         }
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label">负责设备</label>
+                    <div style="border:1px solid var(--wsy-border);border-radius:8px;padding:10px 12px;max-height:150px;overflow-y:auto;">
+                        @{
+                            var allDevices = ViewBag.Devices as System.Collections.Generic.List<Wsy.Common.DtoModel.DeviceListView>;
+                            if (allDevices == null || allDevices.Count == 0)
+                            {
+                                <span style="color:var(--wsy-text-dim);font-size:13px;">还没有设备</span>
+                            }
+                            else
+                            {
+                                foreach (var dv in allDevices)
+                                {
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input device-check" type="checkbox" value="@dv.Id" id="dev_@dv.Id" />
+                                        <label class="form-check-label" for="dev_@dv.Id" style="font-size:13px;">@dv.DeviceName</label>
+                                    </div>
+                                }
+                            }
+                        }
+                    </div>
+                    <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">
+                        一线人员（1 级）在小程序里只看得到勾选的设备；管理层及以上不受限制
                     </div>
                 </div>
 
@@ -208,16 +349,96 @@
     </div>
 </div>
 
+<div class="modal fade" id="bindCodeModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">小程序绑定码</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="bcUser" style="font-size:13px;color:var(--wsy-muted);margin-bottom:16px;"></div>
+                <div id="bcCode" style="font-size:40px;font-weight:700;letter-spacing:8px;text-align:center;
+                                         color:var(--wsy-primary);font-variant-numeric:tabular-nums;padding:10px 0;"></div>
+                <div id="bcExpire" style="font-size:12px;color:var(--wsy-text-dim);text-align:center;"></div>
+                <div style="font-size:12px;color:var(--wsy-text-dim);line-height:1.8;margin-top:18px;
+                            background:var(--wsy-soft-bg);border-radius:8px;padding:10px 12px;">
+                    把码告诉工人，让他在小程序「我的 → 输入绑定码」里填入。绑定成功后这个码立刻作废。<br />
+                    手机号授权用不了时（没开通快捷验证、老年机等）用这个方式。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnCopyBindCode">复制绑定码</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section scripts {
     <script>
         (function () {
+            // 分页：服务端渲染，点击按钮直接跳转（带当前搜索词，翻页不丢筛选条件）
+            var pager = document.getElementById('pager');
+            if (pager) {
+                pager.addEventListener('click', function (e) {
+                    var btn = e.target.closest('button[data-page]');
+                    if (!btn || btn.disabled) return;
+
+                    var kwEl = document.querySelector('input[name="keyword"]');
+                    var kw = kwEl ? kwEl.value.trim() : '';
+
+                    var url = '/System/Users?page=' + btn.getAttribute('data-page');
+                    if (kw) url += '&keyword=' + encodeURIComponent(kw);
+
+                    window.location.href = url;
+                });
+            }
+
             var modal = new bootstrap.Modal(document.getElementById('userModal'));
+
+            var bindCodeModal = new bootstrap.Modal(document.getElementById('bindCodeModal'));
+            var lastBindCode = '';
+
+            function wxModalShow(userName, code, expire) {
+                lastBindCode = code;
+                document.getElementById('bcUser').textContent = '账号：' + userName;
+                document.getElementById('bcCode').textContent = code;
+                document.getElementById('bcExpire').textContent = '有效期至 ' + expire + '（用一次即失效）';
+                bindCodeModal.show();
+            }
 
             function setRoles(ids) {
                 var checks = document.querySelectorAll('.role-check');
                 for (var i = 0; i < checks.length; i++) {
                     checks[i].checked = ids && ids.indexOf(parseInt(checks[i].value, 10)) >= 0;
                 }
+            }
+
+            function setDevices(ids) {
+                var checks = document.querySelectorAll('.device-check');
+                for (var i = 0; i < checks.length; i++) {
+                    checks[i].checked = ids && ids.indexOf(parseInt(checks[i].value, 10)) >= 0;
+                }
+            }
+
+            function getDevices() {
+                var checks = document.querySelectorAll('.device-check:checked');
+                var ids = [];
+                for (var i = 0; i < checks.length; i++) ids.push(checks[i].value);
+                return ids.join(',');
+            }
+
+            // 只做小程序的账号不需要密码，密码框直接禁用并提示
+            function syncWebLoginState() {
+                var allow = document.getElementById('allowWebLogin').checked;
+                var pwd = document.getElementById('password');
+                pwd.disabled = !allow;
+                if (!allow) pwd.value = '';
+                document.getElementById('pwdLabel').textContent = '密码（仅小程序账号不需要）';
+                document.getElementById('pwdTip').textContent = allow
+                    ? '不少于 6 位；编辑时留空表示不修改'
+                    : '该账号只能在小程序里用微信手机号登录';
             }
 
             function getRoles() {
@@ -233,6 +454,7 @@
                     document.getElementById('userId').value = '0';
                     document.getElementById('userName').value = '';
                     document.getElementById('userName').disabled = false;
+                    document.getElementById('userNameTip').style.display = 'none';
                     document.getElementById('realName').value = '';
                     document.getElementById('phone').value = '';
                     document.getElementById('email').value = '';
@@ -240,9 +462,14 @@
                     document.getElementById('status').value = '1';
                     document.getElementById('remark').value = '';
                     document.getElementById('alertLevelId').value = '';
-                    document.getElementById('pwdLabel').innerHTML = '<span style="color:#dc2626;">*</span> 密码';
+                    // 新建默认「不允许登录后台」：先给最小权限，需要后台的人手动勾。
+                    // 小程序侧所有人可用，后台是额外开的口子。
+                    document.getElementById('allowWebLogin').checked = false;
+                    document.getElementById('pwdLabel').innerHTML = '<span style="color:var(--wsy-danger);">*</span> 密码';
                     document.getElementById('pwdTip').textContent = '不少于 6 位';
                     setRoles([]);
+                    setDevices([]);
+                    syncWebLoginState();
                     document.getElementById('userModalTitle').textContent = '新增用户';
                     modal.show();
                 });
@@ -258,6 +485,7 @@
                         document.getElementById('userId').value = u.id;
                         document.getElementById('userName').value = u.userName;
                         document.getElementById('userName').disabled = true;
+                        document.getElementById('userNameTip').style.display = 'block';
                         document.getElementById('realName').value = u.realName || '';
                         document.getElementById('phone').value = u.phone || '';
                         document.getElementById('email').value = u.email || '';
@@ -267,7 +495,10 @@
                         document.getElementById('alertLevelId').value = u.alertLevelId === null || u.alertLevelId === undefined ? '' : u.alertLevelId;
                         document.getElementById('pwdLabel').textContent = '新密码';
                         document.getElementById('pwdTip').textContent = '留空表示不修改密码';
+                        document.getElementById('allowWebLogin').checked = u.allowWebLogin !== false;
                         setRoles(res.data.roleIds || []);
+                        setDevices(res.data.deviceIds || []);
+                        syncWebLoginState();
                         document.getElementById('userModalTitle').textContent = '编辑用户';
                         modal.show();
                     });
@@ -282,6 +513,33 @@
 
                     wsy.post('/System/UserReset', { id: resetBtn.getAttribute('data-id'), newPassword: pwd }).then(function (res) {
                         if (res.code === 0) wsy.ok(res.message); else wsy.error(res.message);
+                    });
+                    return;
+                }
+
+                var bindBtn = e.target.closest('.btn-bindcode');
+                if (bindBtn) {
+                    var bname = bindBtn.getAttribute('data-name');
+                    wsy.post('/System/UserBindCode', { id: bindBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code !== 0) { wsy.error(res.message); return; }
+                        wxModalShow(bname, res.data.code, res.data.expireAt);
+                    });
+                    return;
+                }
+
+                var unbindBtn = e.target.closest('.btn-unbind');
+                if (unbindBtn) {
+                    var uname = unbindBtn.getAttribute('data-name');
+                    if (!window.confirm('解除「' + uname + '」的微信绑定？\n\n会清掉他的 OpenId 和订阅记录，后台账号保留。'
+                        + '\n下次他要用小程序，需要重新登录绑定。')) return;
+
+                    wsy.post('/MiniProgram/Unbind', { id: unbindBtn.getAttribute('data-id') }).then(function (res) {
+                        if (res.code === 0) {
+                            wsy.ok(res.message);
+                            setTimeout(function () { window.location.reload(); }, 500);
+                        } else {
+                            wsy.error(res.message);
+                        }
                     });
                     return;
                 }
@@ -301,13 +559,34 @@
                 }
             });
 
+            document.getElementById('allowWebLogin').addEventListener('change', syncWebLoginState);
+
+            document.getElementById('btnCopyBindCode').addEventListener('click', function () {
+                if (!lastBindCode) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(lastBindCode).then(function () {
+                        wsy.ok('已复制：' + lastBindCode);
+                    }).catch(function () {
+                        window.prompt('手动复制绑定码：', lastBindCode);
+                    });
+                } else {
+                    window.prompt('手动复制绑定码：', lastBindCode);
+                }
+            });
+
             document.getElementById('btnSave').addEventListener('click', function () {
                 var userName = document.getElementById('userName').value.trim();
                 var password = document.getElementById('password').value;
                 var isNew = document.getElementById('userId').value === '0';
+                var allowWeb = document.getElementById('allowWebLogin').checked;
+                var phone = document.getElementById('phone').value.trim();
 
                 if (!userName) { wsy.error('请填写登录账号'); return; }
-                if (isNew && (!password || password.length < 6)) { wsy.error('新增用户必须设置不少于 6 位的密码'); return; }
+                if (!phone) { wsy.error('请填写手机号，小程序靠手机号识别人员'); return; }
+                if (allowWeb && isNew && (!password || password.length < 6)) {
+                    wsy.error('允许登录后台的账号必须设置不少于 6 位的密码');
+                    return;
+                }
 
                 var btn = this;
                 btn.disabled = true;
@@ -316,13 +595,15 @@
                     Id: document.getElementById('userId').value,
                     UserName: userName,
                     RealName: document.getElementById('realName').value.trim(),
-                    Phone: document.getElementById('phone').value.trim(),
+                    Phone: phone,
                     Email: document.getElementById('email').value.trim(),
                     Status: document.getElementById('status').value,
                     Remark: document.getElementById('remark').value.trim(),
                     AlertLevelId: document.getElementById('alertLevelId').value || null,
+                    AllowWebLogin: allowWeb ? 'true' : 'false',
                     password: password,
-                    roleIds: getRoles()
+                    roleIds: getRoles(),
+                    deviceIds: getDevices()
                 }).then(function (res) {
                     btn.disabled = false;
                     if (res.code === 0) {

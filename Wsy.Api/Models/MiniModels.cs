@@ -1,4 +1,4 @@
-namespace Wsy.Api.Models;
+﻿namespace Wsy.Api.Models;
 
 /// <summary>小程序登录请求。</summary>
 public class MiniLoginRequest
@@ -13,7 +13,45 @@ public class MiniLoginRequest
     public string Password { get; set; }
 }
 
+/// <summary>小程序手机号快捷验证登录请求。</summary>
+public class MiniPhoneLoginRequest
+{
+    /// <summary>wx.login 拿到的 code，用来换 openid</summary>
+    public string LoginCode { get; set; }
+
+    /// <summary>getPhoneNumber 回调里的 code，用来换手机号</summary>
+    public string PhoneCode { get; set; }
+}
+
+/// <summary>小程序绑定码登录请求。</summary>
+public class MiniCodeLoginRequest
+{
+    /// <summary>wx.login 拿到的 code</summary>
+    public string LoginCode { get; set; }
+
+    /// <summary>管理员生成的 6 位绑定码</summary>
+    public string BindCode { get; set; }
+}
+
 /// <summary>小程序登录结果。</summary>
+/// <summary>完善资料请求：自助注册后用小程序补姓名和手机号。</summary>
+public class MiniProfileRequest
+{
+    public string RealName { get; set; }
+
+    public string Phone { get; set; }
+}
+
+/// <summary>自助注册请求：微信里第一次打开时调用。</summary>
+public class MiniRegisterRequest
+{
+    /// <summary>wx.login 拿到的 code</summary>
+    public string Code { get; set; }
+
+    /// <summary>用户填的名字（可选），不填默认「微信用户」</summary>
+    public string RealName { get; set; }
+}
+
 public class MiniLoginResult
 {
     public bool Success { get; set; }

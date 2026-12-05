@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web.Mvc;
@@ -48,8 +48,6 @@ namespace Wsy.Web.Controllers
             ViewBag.Devices = MonitorService.GetDevices(new DeviceQuery { PageIndex = 1, PageSize = 200 }).Items;
             ViewBag.DeviceId = deviceId;
 
-            // 只有母账户（data:edit）才显示「改数据」入口
-            ViewBag.CanEdit = HasPermission("data:edit");
             ViewBag.Types = deviceId > 0
                 ? MonitorService.GetSelectableTypes(MonitorService.GetDevice(deviceId).DeviceTypeId)
                 : new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
@@ -74,6 +72,16 @@ namespace Wsy.Web.Controllers
         public ActionResult HistoryData(DataQuery query)
         {
             return Ok(DataService.GetHistory(query ?? new DataQuery()));
+        }
+
+        /// <summary>
+        /// 历史数据聚合：按小时或按天求均值/最小/最大/条数。
+        /// 看日报、月报或大范围趋势时用，避免一次拉几十万条原始数据。
+        /// </summary>
+        [HttpGet]
+        public ActionResult HistoryAggregate(DataQuery query)
+        {
+            return Ok(DataService.GetAggregatedHistory(query ?? new DataQuery()));
         }
 
         /// <summary>历史曲线数据：按时间正序返回，前端直接喂给 Chart.js。</summary>
@@ -118,7 +126,17 @@ namespace Wsy.Web.Controllers
             if (query == null) query = new DataQuery();
             if (query.DeviceId <= 0) return Content("请先选择设备再导出");
 
-            const int maxRows = 50000;
+            // 上限按「数据库行数」算：温湿度两个指标，20 万行 ≈ 10 万个时间点 ≈ Excel 10 万行。
+            // 6 秒上报时约 7 天数据，够覆盖周报；再长的历史建议用按小时/按天聚合导出。
+            // NPOI 2.3 是全内存模型，再往上加会顶到 500MB 内存，故止步于此。
+            const int maxRows = 200000;
+
+            // 选了按小时/按天，就导出聚合结果（长表：时间桶 + 指标 + 均值/最小/最大/条数）
+            if (query.IsAggregated)
+            {
+                return ExportAggregate(query);
+            }
+
             var rows = DataService.GetHistoryForExport(query, maxRows);
 
             // 宽表导出：一行一个采集时间点，温度、湿度各占一列。
@@ -176,6 +194,24 @@ namespace Wsy.Web.Controllers
                 cells.Add(row.ToArray());
             }
 
+            // 被上限截断时，在表格末尾追加两行醒目标注：
+            // 用户拿到文件就能看到「实际只导到哪个时刻」，而不是以为拿到了全量。
+            bool truncated = rows.Count >= maxRows;
+            if (truncated && cells.Count > 0)
+            {
+                int exportedRows = cells.Count;
+                DateTime lastTime = timeOrder.Count > 0 ? timeOrder[timeOrder.Count - 1] : DateTime.MinValue;
+
+                cells.Add(new List<object> { "" }.ToArray());
+                cells.Add(new List<object>
+                {
+                    "【已截断】已达单次导出上限：原始数据 " + rows.Count + " 条，归并为 " + exportedRows + " 行，"
+                    + "实际截止到 " + lastTime.ToString("yyyy-MM-dd HH:mm:ss")
+                    + "（选择的结束时间之后还有数据未导出）。"
+                    + "如需完整数据：把统计粒度改成按小时/按天，或分成几段时间分别导出。"
+                }.ToArray());
+            }
+
             var widths = new int[headers.Count];
             widths[0] = 20;
             for (int i = 1; i < widths.Length; i++) widths[i] = 12;
@@ -195,30 +231,133 @@ namespace Wsy.Web.Controllers
         }
 
         /// <summary>
-        /// 修改一条历史数据。母账户专属（data:edit 权限），必须填原因，全程写审计日志。
+        /// 导出前查行数：超过单次上限时页面要明确提示，而不是静默截断。
+        /// 只统计原始明细；聚合导出本身行数很少，不用查。
         /// </summary>
-        [HttpPost]
-        [PermissionFilter("data:edit")]
-        public ActionResult EditHistoryValue(long id, int deviceId, int monTypeId, string collectTime, decimal newValue, string reason)
+        [HttpGet]
+        public ActionResult ExportCount(DataQuery query)
         {
-            DateTime ct;
-            if (!DateTime.TryParse(collectTime, out ct))
+            query = query ?? new DataQuery();
+            if (query.DeviceId <= 0) return Ok(0);
+
+            return Ok(DataService.CountHistory(query));
+        }
+
+        /// <summary>导出聚合结果：一行一个「时间桶 + 指标」，字段固定，方便直接做日报。</summary>
+        private ActionResult ExportAggregate(DataQuery query)
+        {
+            var rows = DataService.GetAggregatedHistory(query);
+
+            var headers = new[] { "时间", "指标", "单位", "平均值", "最小值", "最大值", "采样条数" };
+            var cells = new List<object[]>();
+
+            foreach (var r in rows)
             {
-                return Fail("采集时间格式不正确");
+                int d = r.DecimalDigits < 0 ? 0 : r.DecimalDigits;
+
+                cells.Add(new object[]
+                {
+                    r.Bucket,
+                    r.TypeName,
+                    r.Unit ?? "",
+                    Math.Round(r.AvgValue, d),
+                    Math.Round(r.MinValue, d),
+                    Math.Round(r.MaxValue, d),
+                    r.Cnt
+                });
             }
 
-            string message;
-            long editLogId;
-            bool success = DataService.EditHistoryValue(id, deviceId, monTypeId, ct, newValue,
-                reason, CurrentUserId, CurrentRealName, ClientIp, out message, out editLogId);
+            var widths = new int[] { 20, 12, 8, 12, 12, 12, 10 };
+            string sheet = query.GroupBy == "day" ? "按天统计" : "按小时统计";
+            byte[] bytes = ExcelHelper.Build(sheet, headers, cells, widths);
 
-            if (success)
+            string range = (query.BeginTime.HasValue ? query.BeginTime.Value.ToString("yyyy-MM-dd HH:mm") : "不限")
+                         + " ~ "
+                         + (query.EndTime.HasValue ? query.EndTime.Value.ToString("yyyy-MM-dd HH:mm") : "不限");
+
+            WriteLog("历史数据", "导出历史数据",
+                     "设备 Id=" + query.DeviceId + "，时间段 " + range + "，粒度 " + query.GroupBy + "，共 " + cells.Count + " 行");
+
+            string fileName = (query.GroupBy == "day" ? "按天统计_" : "按小时统计_")
+                            + DateTime.Now.ToString("yyyyMMddHHmmss") + ".xlsx";
+
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
+
+        /// <summary>
+        /// 数据修改记录：谁在什么时候把哪台设备哪个指标的值改成了什么、为什么改。
+        /// 以前这张表只写不读，改了数据事后无从追溯。
+        /// </summary>
+        public ActionResult EditLogs(int? days)
+        {
+            int span = days ?? 30;
+            if (span <= 0 || span > 365) span = 30;
+
+            DateTime begin = DateTime.Today.AddDays(-span + 1);
+
+            ViewBag.Days = span;
+            return View(DataService.GetDataEditLogs(begin, 500));
+        }
+
+        #endregion
+
+        #region 达标率
+
+        /// <summary>
+        /// 达标率页。数据由作业预统计在 MON_ComplianceRate，页面只查不算——
+        /// 现算要扫明细并逐行判阈值，查一个月都够呛。
+        /// </summary>
+        public ActionResult Compliance(int deviceId = 0)
+        {
+            ViewBag.Devices = MonitorService.GetDevices(new DeviceQuery { PageIndex = 1, PageSize = 200 }).Items;
+            ViewBag.DeviceId = deviceId;
+
+            return View();
+        }
+
+        /// <summary>达标率数据：PeriodType 1 日 / 2 月 / 3 年。</summary>
+        [HttpGet]
+        public ActionResult ComplianceData(ComplianceQuery query)
+        {
+            return Ok(DataService.GetComplianceRates(query ?? new ComplianceQuery()));
+        }
+
+        /// <summary>导出达标率。行数很少（设备数×指标数×周期数），不分页。</summary>
+        [HttpGet]
+        [PermissionFilter("data:compliance")]
+        public ActionResult ComplianceExport(ComplianceQuery query)
+        {
+            query = query ?? new ComplianceQuery();
+            if (query.DeviceId <= 0) return Content("请先选择设备再导出");
+
+            var rows = DataService.GetComplianceRates(query);
+
+            string periodName = query.PeriodType == 3 ? "年" : (query.PeriodType == 2 ? "月" : "日");
+            var headers = new[] { "周期", "指标", "单位", "采样条数", "达标条数", "未达标条数", "达标率(%)" };
+            var cells = new List<object[]>();
+
+            foreach (var r in rows)
             {
-                WriteLog("历史数据", "修改数据",
-                         "记录Id=" + id + "，设备Id=" + deviceId + "，指标Id=" + monTypeId + "，" + message + "，原因：" + reason);
+                cells.Add(new object[]
+                {
+                    r.PeriodKey,
+                    r.TypeName,
+                    r.Unit ?? "",
+                    r.TotalCount,
+                    r.OkCount,
+                    r.NgCount,
+                    r.Rate
+                });
             }
 
-            return Result(success, message, new { editLogId = editLogId });
+            var widths = new int[] { 16, 12, 8, 12, 12, 14, 12 };
+            byte[] bytes = ExcelHelper.Build("达标率(" + periodName + ")", headers, cells, widths);
+
+            WriteLog("历史数据", "导出达标率",
+                     "设备 Id=" + query.DeviceId + "，粒度 按" + periodName + "，共 " + cells.Count + " 行");
+
+            string fileName = "达标率_" + periodName + "_" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".xlsx";
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }
 
         #endregion

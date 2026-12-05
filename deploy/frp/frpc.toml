@@ -1,0 +1,27 @@
+# ============================================================
+# frpc —— 跑在【厂内服务器】上的客户端
+# 作用：主动连出去，把云上的 443 映射到本机 IIS 的 8443
+# 位置：C:\frp\frpc.toml
+# ============================================================
+
+# ⚠️ 改成云服务器的公网 IP
+serverAddr = "1.2.3.4"
+serverPort = 7001
+
+# 必须与 frps.toml 的 auth.token 完全一致
+auth.method = "token"
+auth.token = "FRsBwziqQWC8i49loH8R6YwjE2fToMo1ct1aLrOo"
+
+# 把云上 443 收到的字节流，原样转给本机 IIS 的 8443
+# TLS 在厂内 IIS 上终止，云上只有密文
+[[proxies]]
+name = "https-web"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8443
+remotePort = 443
+
+# 日志
+log.to = "C:/frp/frpc.log"
+log.level = "info"
+log.maxDays = 7

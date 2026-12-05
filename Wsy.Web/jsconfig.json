@@ -1,16 +1,21 @@
 {
+  // 这份配置只服务于 VS 的 JavaScript 语言服务，不参与编译（项目不产出 JS）。
+  //
+  // 为什么几乎什么都不配：
+  //   视图内联脚本和 Content/js 里用的是 window.wsy 这类全局对象，DOM 查询结果也可能为 null，
+  //   做严格类型检查只会刷出一屏「Cannot find name 'wsy'」「Property 'value' does not exist
+  //   on type 'HTMLElement'」「Object is possibly 'null'」，全是 IDE 噪音，不影响 Razor 编译
+  //   和浏览器运行。所以关掉 checkJs。
+  //
+  // 为什么删掉 target / module / moduleResolution：
+  //   TypeScript 6 起移除了 target=ES5 和 moduleResolution=node10，module 也不接受 "none"。
+  //   只要写了这些过时值，整份配置就会被判定非法，checkJs=false 随之失效，
+  //   反而回退到默认严格检查——即「配了反而更多错」。
+  //   保持最小配置就不会再触发这类问题。
   "compilerOptions": {
-    // 视图里的内联脚本用的是 jQuery + 自定义全局对象（wsy），
-    // VS 的 JavaScript 语言服务默认会做严格类型检查（noImplicitAny / strictNullChecks），
-    // 于是 .cshtml 里满屏 "Cannot find name 'wsy'""Property 'value' does not exist on type 'HTMLElement'"，
-    // 这些只是 IDE 提示，不影响 Razor 编译和浏览器运行。
-    // 关掉 checkJs 后错误列表就干净了，代价是 JS 失去类型推断（本项目用不到）。
     "checkJs": false,
     "allowJs": true,
-    "target": "es5",
-    "lib": [ "dom", "dom.iterable", "es5", "es2015.promise" ],
-    "module": "none",
-    "moduleResolution": "node"
+    "noEmit": true
   },
   "exclude": [
     "bin",

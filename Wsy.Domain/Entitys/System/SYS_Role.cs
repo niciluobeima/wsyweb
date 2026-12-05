@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Wsy.Domain.Entitys.Base;
@@ -40,6 +40,20 @@ namespace Wsy.Domain.Entitys.System
         public int UserId { get; set; }
 
         public int RoleId { get; set; }
+    }
+
+    /// <summary>
+    /// 用户负责的设备。小程序里 L1 工作人员只看分配给自己的设备；
+    /// L2/L3 不受限制（看全部）。没分配 = 看不到任何设备。
+    /// </summary>
+    [Table("SYS_User_Device")]
+    public class SYS_User_Device : EntityBase
+    {
+        public int UserId { get; set; }
+
+        public int DeviceId { get; set; }
+
+        public DateTime CreateTime { get; set; }
     }
 
     /// <summary>

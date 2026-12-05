@@ -7,6 +7,15 @@ Page({
     userName: '',
     password: '',
     submitting: false,
+    loginTip: '',
+    showPwdLogin: false,
+    // 绑定码登录（手机号授权走不通时的兜底）
+    showCodeLogin: false,
+    // 「其他登录方式」整块折叠（默认收起，主界面只留一键登录）
+    showMore: false,
+    // 「服务器设置」折叠（调试用，不该出现在用户主界面）
+    showServer: false,
+    bindCode: '',
     config: {
       wechatConfigured: false,
       subscribeTemplateId: ''
@@ -27,6 +36,140 @@ Page({
     if (app.isLoggedIn()) app.updateAlarmBadge();
 
     this.loadConfig();
+  },
+
+  onTogglePwdLogin() {
+    this.setData({ showPwdLogin: !this.data.showPwdLogin, loginTip: '' });
+  },
+
+  onToggleCodeLogin() {
+    this.setData({ showCodeLogin: !this.data.showCodeLogin, loginTip: '' });
+  },
+
+  /** 展开/收起「其他登录方式」 */
+  onToggleMore() {
+    this.setData({ showMore: !this.data.showMore });
+  },
+
+  /** 展开/收起「服务器设置」 */
+  onToggleServer() {
+    this.setData({ showServer: !this.data.showServer });
+  },
+
+  onBindCodeInput(e) {
+    this.setData({ bindCode: e.detail.value });
+  },
+
+  /**
+   * 自助注册 / 一键登录：微信里第一次打开就建号，之后打开直接进。
+   * 建出来的号是最小权限（不能登后台、没有报警层级），
+   * 层级和角色由管理员在后台补。
+   */
+  onSelfRegister() {
+    if (this.data.submitting) return;
+
+    this.setData({ submitting: true, loginTip: '' });
+
+    wx.login({
+      success: (res) => {
+        if (!res.code) {
+          this.setData({ submitting: false, loginTip: '微信登录失败，请重试' });
+          return;
+        }
+        post('/api/Mini/register', { code: res.code })
+          .then(data => this.afterLogin(data))
+          .catch(err => {
+            this.setData({ submitting: false, loginTip: err.message || '登录失败' });
+          });
+      },
+      fail: () => {
+        this.setData({ submitting: false, loginTip: '微信登录失败，请重试' });
+      }
+    });
+  },
+
+  /** 绑定码登录：管理员后台生成 6 位码，工人输入即可绑定微信 */
+  onLoginByCode() {
+    const code = (this.data.bindCode || '').trim();
+
+    if (code.length < 4) {
+      this.setData({ loginTip: '请输入管理员给你的绑定码' });
+      return;
+    }
+
+    this.setData({ submitting: true, loginTip: '' });
+
+    wx.login({
+      success: (res) => {
+        post('/api/Mini/loginByCode', { loginCode: res.code, bindCode: code })
+          .then(data => this.afterLogin(data))
+          .catch(err => {
+            this.setData({ submitting: false, loginTip: err.message || '绑定码登录失败' });
+          });
+      },
+      fail: () => {
+        this.setData({ submitting: false, loginTip: '微信登录失败，请重试' });
+      }
+    });
+  },
+
+  /**
+   * 手机号快捷验证登录（一线人员主入口）。
+   * e.detail.code 是 getPhoneNumber 回调的一次性 code，服务端拿它换手机号。
+   */
+  onGetPhoneNumber(e) {
+    if (!e.detail || !e.detail.code) {
+      this.setData({ loginTip: '需要允许获取手机号才能进入系统' });
+      return;
+    }
+
+    const phoneCode = e.detail.code;
+    this.setData({ submitting: true, loginTip: '' });
+
+    wx.login({
+      success: (res) => {
+        post('/api/Mini/loginByPhone', { loginCode: res.code, phoneCode })
+          .then(data => this.afterLogin(data))
+          .catch(err => {
+            this.setData({ submitting: false, loginTip: err.message || '登录失败' });
+          });
+      },
+      fail: () => {
+        this.setData({ submitting: false, loginTip: '微信登录失败，请重试' });
+      }
+    });
+  },
+
+  /** 登录成功后的公共处理：存 token 和层级信息，跳到首页 */
+  /** 去完善资料页（补姓名和手机号） */
+  onGoProfile() {
+    wx.navigateTo({ url: '/pages/profile/index' });
+  },
+
+  afterLogin(data) {
+    const app = getApp();
+    const profile = {
+      userId: data.userId,
+      realName: data.realName,
+      alertLevelId: data.alertLevelId || null,
+      alertLevelName: data.alertLevelName || '',
+      alertLevelSort: data.alertLevelSort || null
+    };
+    app.saveLogin(data.token, profile);
+
+    this.setData({
+      loggedIn: true,
+      userInfo: profile,
+      password: '',
+      submitting: false,
+      loginTip: ''
+    });
+
+    wx.showToast({ title: '登录成功', icon: 'success' });
+
+    setTimeout(() => {
+      wx.switchTab({ url: '/pages/index/index' });
+    }, 800);
   },
 
   /* ---------------- 服务地址配置 ---------------- */
@@ -115,30 +258,7 @@ Page({
       userName: (this.data.userName || '').trim(),
       password: this.data.password || ''
     })
-      .then(data => {
-        const app = getApp();
-        const profile = {
-          userId: data.userId,
-          realName: data.realName,
-          alertLevelId: data.alertLevelId || null,
-          alertLevelName: data.alertLevelName || '',
-          alertLevelSort: data.alertLevelSort || null
-        };
-        app.saveLogin(data.token, profile);
-
-        this.setData({
-          loggedIn: true,
-          userInfo: profile,
-          password: '',
-          submitting: false
-        });
-
-        wx.showToast({ title: '登录成功', icon: 'success' });
-
-        setTimeout(() => {
-          wx.switchTab({ url: '/pages/index/index' });
-        }, 800);
-      })
+      .then(data => this.afterLogin(data))
       .catch(err => {
         this.setData({ submitting: false });
 

@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "报警层级";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var levels = Model as System.Collections.Generic.List<Wsy.Domain.Entitys.System.SYS_AlertLevel>;
@@ -12,11 +12,11 @@
         </div>
     </div>
     <div class="wsy-card-body p-0">
-        <div style="padding:12px 16px;background:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:12.5px;color:#475569;">
+        <div style="padding:12px 16px;background:var(--wsy-soft-bg);border-bottom:1px solid var(--wsy-border);font-size:12.5px;color:var(--wsy-text-soft);">
             <strong>一次只推给一层</strong>：报警先推顺序号最小的层级，该层超过「超时分钟」还没人点「已处理」，才升级推给下一层，以此类推。
             最后一层的超时分钟填 <strong>0</strong>，表示到顶了不再升。
             <br />
-            <span style="color:#64748b;">
+            <span style="color:var(--wsy-muted);">
                 通道：<strong>被推到的那一层，小程序一定收到</strong>；短信是附加通道，要「这层勾了发短信」+「参数配置里短信开关也开着」两个条件同时成立才会发。
             </span>
         </div>
@@ -45,7 +45,7 @@
                     foreach (var item in levels)
                     {
                         <tr>
-                            <td style="color:#94a3b8;">@item.SortOrder</td>
+                            <td style="color:var(--wsy-text-dim);">@item.SortOrder</td>
                             <td><strong>@item.LevelName</strong></td>
                             <td>@(item.EscalateMinutes == 0 ? "不再升级" : item.EscalateMinutes + " 分钟")</td>
                             <td>@(item.NotifySms ? "是" : "否")</td>
@@ -60,7 +60,7 @@
                                     <span class="wsy-tag gray">停用</span>
                                 }
                             </td>
-                            <td style="color:#64748b;font-size:12.5px;">@item.Remark</td>
+                            <td style="color:var(--wsy-muted);font-size:12.5px;">@item.Remark</td>
                             <td>
                                 <button class="wsy-link-btn btn-edit" data-id="@item.Id">编辑</button>
                                 <button class="wsy-link-btn danger btn-del" data-id="@item.Id" data-name="@item.LevelName">删除</button>
@@ -84,7 +84,7 @@
                 <input type="hidden" id="levelId" value="0" />
 
                 <div class="mb-3">
-                    <label class="form-label"><span style="color:#dc2626;">*</span> 层级名称</label>
+                    <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 层级名称</label>
                     <input type="text" class="form-control" id="levelName" maxlength="50" placeholder="如：工作人员 / 管理层 / 领导层" />
                 </div>
 
@@ -93,14 +93,14 @@
                         <div class="mb-3">
                             <label class="form-label">顺序</label>
                             <input type="number" class="form-control" id="sortOrder" value="1" min="1" />
-                            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">越小越先收到</div>
+                            <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">越小越先收到</div>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="mb-3">
                             <label class="form-label">超时分钟</label>
                             <input type="number" class="form-control" id="escalateMinutes" value="5" min="0" />
-                            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">0 = 最后一层不再升</div>
+                            <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">0 = 最后一层不再升</div>
                         </div>
                     </div>
                 </div>
@@ -113,7 +113,7 @@
                                 <option value="0">只发小程序，不发短信</option>
                                 <option value="1">小程序 + 短信</option>
                             </select>
-                            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">
+                            <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">
                                 报警升到这一层时，小程序一定收到；这里只控制要不要同时发短信。还要参数配置里「短信推送开关」也开着才发
                             </div>
                         </div>

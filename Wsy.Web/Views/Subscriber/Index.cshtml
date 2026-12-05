@@ -1,0 +1,125 @@
+﻿@{
+    ViewBag.Title = "订阅用户";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    bool canDelete = Can("subscriber:delete");
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-bell"></i>小程序订阅用户</h3>
+        <div class="d-flex align-items-center gap-2">
+            <input type="text" class="form-control form-control-sm" id="keyword"
+                   placeholder="账号 / 姓名 / 手机号" style="width:190px;" />
+            <button class="btn btn-sm btn-outline-secondary" id="btnSearch">
+                <i class="bi bi-search"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="wsy-card-body p-0">
+        <div style="padding:11px 16px;background:var(--wsy-soft-bg);border-bottom:1px solid var(--wsy-border);font-size:12.5px;color:var(--wsy-text-soft);">
+            <strong>微信一次性订阅</strong>：用户在小程序点一次「订阅报警通知」，只能收到 <strong>1 条</strong>推送，
+            推完额度就没了，需要用户再点一次。
+            <span id="summary" style="margin-left:8px;color:var(--wsy-muted);"></span>
+            <br />
+            <span style="color:var(--wsy-muted);">
+                剩余次数为 <strong>0</strong> 的用户仍能正常登录小程序，只是收不到推送。
+            </span>
+        </div>
+
+        <table class="wsy-table">
+            <thead>
+                <tr>
+                    <th>用户</th>
+                    <th style="width:130px;">手机号</th>
+                    <th>OpenId</th>
+                    <th style="width:100px;">剩余次数</th>
+                    <th style="width:150px;">最后更新</th>
+                    <th style="width:100px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tbody">
+                <tr><td colspan="6">
+                    <div class="wsy-empty"><i class="bi bi-hourglass-split"></i>加载中…</div>
+                </td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var canDelete = @(canDelete ? "true" : "false");
+
+            function load() {
+                var kw = document.getElementById('keyword').value.trim();
+
+                wsy.get('/Subscriber/List', { keyword: kw }).then(function (res) {
+                    if (res.code !== 0) { wsy.error(res.message); return; }
+                    render(res.data);
+                });
+            }
+
+            function render(data) {
+                var items = data.items || [];
+
+                document.getElementById('summary').textContent =
+                    '共 ' + data.total + ' 人订阅，其中 ' + data.usable + ' 人还有推送额度';
+
+                var tbody = document.getElementById('tbody');
+
+                if (items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6">'
+                        + '<div class="wsy-empty"><i class="bi bi-inbox"></i>还没有人订阅通知</div>'
+                        + '</td></tr>';
+                    return;
+                }
+
+                var html = '';
+                items.forEach(function (it) {
+                    var remain = it.remainCount > 0
+                        ? '<span style="color:var(--wsy-success);font-weight:600;">' + it.remainCount + ' 次</span>'
+                        : '<span style="color:var(--wsy-muted);">0 次（已用完）</span>';
+
+                    html += '<tr>'
+                        + '<td><strong>' + wsy.escape(it.displayName) + '</strong>'
+                        + (it.userName && it.realName ? '<span style="color:var(--wsy-muted);font-size:12px;margin-left:6px;">' + wsy.escape(it.userName) + '</span>' : '')
+                        + '</td>'
+                        + '<td>' + wsy.escape(it.phone || '—') + '</td>'
+                        + '<td><code style="font-size:12px;color:var(--wsy-text-soft);" title="' + wsy.escape(it.openId || '') + '">'
+                        + wsy.escape(it.maskedOpenId || '—') + '</code></td>'
+                        + '<td>' + remain + '</td>'
+                        + '<td style="color:var(--wsy-muted);">' + wsy.escape((it.updateTime || '').replace('T', ' ').substring(0, 16)) + '</td>'
+                        + '<td>';
+                    if (canDelete) {
+                        html += '<button class="wsy-link-btn danger btn-del" data-id="' + it.id
+                             + '" data-name="' + wsy.escape(it.displayName) + '">解除订阅</button>';
+                    }
+                    html += '</td></tr>';
+                });
+
+                tbody.innerHTML = html;
+            }
+
+            document.getElementById('btnSearch').addEventListener('click', load);
+            document.getElementById('keyword').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') load();
+            });
+
+            document.getElementById('tbody').addEventListener('click', function (e) {
+                var btn = e.target.closest('.btn-del');
+                if (!btn) return;
+
+                if (!window.confirm('确定解除「' + btn.getAttribute('data-name') + '」的通知订阅吗？\n\n只删除订阅记录，用户仍可正常登录小程序。')) return;
+
+                wsy.post('/Subscriber/Delete', { id: btn.getAttribute('data-id') }).then(function (res) {
+                    if (res.code === 0) { wsy.ok(res.message); load(); }
+                    else { wsy.error(res.message); }
+                });
+            });
+
+            load();
+        })();
+    </script>
+}

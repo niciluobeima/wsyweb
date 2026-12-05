@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web.Mvc;
+using Wsy.Common.Constants;
 using Wsy.Common.DtoModel;
 using Wsy.Common.Result;
 using Wsy.Domain.Entitys.Monitor;
@@ -16,6 +17,10 @@ namespace Wsy.Web.Controllers
     {
         const int HomeDeviceLimit = 5;
 
+        // 最近报警取多少条：首页这张卡占满剩余高度，内部滚动。
+        // 不要按"能显示几条"去卡，卡死了就滚不出更多历史，用户会以为只有 8 条报警。
+        const int HomeAlarmLimit = 50;
+
         public ActionResult Index()
         {
             var query = new DeviceQuery { PageIndex = 1, PageSize = HomeDeviceLimit };
@@ -26,9 +31,18 @@ namespace Wsy.Web.Controllers
                                           .Take(HomeDeviceLimit)
                                           .ToList();
 
+            var recentAlarms = AlarmService.GetAlarms(new AlarmQuery { PageIndex = 1, PageSize = HomeAlarmLimit }).Items;
+
             ViewBag.Stat = MonitorService.GetOverviewStat();
             ViewBag.Realtime = realtime;
-            ViewBag.RecentAlarms = AlarmService.GetAlarms(new AlarmQuery { PageIndex = 1, PageSize = 8 }).Items;
+            ViewBag.RecentAlarms = recentAlarms;
+
+            // 待处理报警：置顶条用，最多 3 条。
+            // 从最近 50 条里筛，不额外查库 —— 未处理的一般就在最前面，够了。
+            ViewBag.PendingAlarms = recentAlarms
+                .Where(x => x.Status == AppConstants.AlarmUnhandled)
+                .Take(3)
+                .ToList();
 
             return View();
         }
@@ -60,7 +74,7 @@ namespace Wsy.Web.Controllers
         [HttpGet]
         public ActionResult RecentAlarms()
         {
-            return Ok(AlarmService.GetAlarms(new AlarmQuery { PageIndex = 1, PageSize = 8 }).Items);
+            return Ok(AlarmService.GetAlarms(new AlarmQuery { PageIndex = 1, PageSize = HomeAlarmLimit }).Items);
         }
     }
 }

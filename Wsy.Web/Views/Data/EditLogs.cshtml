@@ -1,0 +1,103 @@
+﻿@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "数据修改记录";
+    var logs = Model as List<DataEditLogView> ?? new List<DataEditLogView>();
+    int days = (int)(ViewBag.Days ?? 30);
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">时间范围</label>
+                <select class="form-select form-select-sm" id="filterDays">
+                    <option value="7" @(days == 7 ? "selected" : "")>最近 7 天</option>
+                    <option value="30" @(days == 30 ? "selected" : "")>最近 30 天</option>
+                    <option value="90" @(days == 90 ? "selected" : "")>最近 90 天</option>
+                    <option value="365" @(days == 365 ? "selected" : "")>最近 1 年</option>
+                </select>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnQuery"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-pencil-square"></i>谁改了什么数据</h3>
+        <span style="font-size:12.5px;color:var(--wsy-text-dim);">共 @logs.Count 条（最多显示最近 500 条）</span>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (logs.Count == 0)
+        {
+            <div style="text-align:center;padding:50px 20px;color:var(--wsy-text-dim);font-size:13px;">
+                该时间段没有数据修改记录
+            </div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th style="width:150px;">修改时间</th>
+                        <th style="width:110px;">设备</th>
+                        <th style="width:90px;">指标</th>
+                        <th style="width:160px;">数据时间点</th>
+                        <th style="width:150px;">原值 → 新值</th>
+                        <th>修改原因</th>
+                        <th style="width:110px;">操作人</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in logs)
+                    {
+                        <tr>
+                            <td style="color:var(--wsy-muted);white-space:nowrap;">@log.EditTime.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@log.DeviceName</td>
+                            <td>@log.TypeName</td>
+                            <td style="color:var(--wsy-muted);white-space:nowrap;">@log.CollectTime.ToString("MM-dd HH:mm:ss")</td>
+                            <td style="white-space:nowrap;">
+                                <span style="color:var(--wsy-text-dim);text-decoration:line-through;">
+                                    @(log.OldValue.HasValue ? log.OldValue.Value.ToString("0.###") : "—")
+                                </span>
+                                <span style="color:var(--wsy-primary);margin:0 4px;">→</span>
+                                <span style="color:var(--wsy-danger);font-weight:600;">
+                                    @(log.NewValue.HasValue ? log.NewValue.Value.ToString("0.###") : "—")
+                                </span>
+                            </td>
+                            <td style="font-size:12.5px;color:var(--wsy-text-soft);">@log.EditReason</td>
+                            <td style="font-size:12.5px;color:var(--wsy-muted);">
+                                @log.OperatorName
+                                @if (!string.IsNullOrEmpty(log.OperatorIp))
+                                {
+                                    <div style="font-size:11.5px;color:var(--wsy-text-dim);">@log.OperatorIp</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-body" style="font-size:12.5px;color:var(--wsy-muted);line-height:1.9;">
+        这张表只增不改，任何入口都不提供删除。修改数据必须填原因，用于事后追溯和校准审计。
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            function go() {
+                window.location.href = '/Data/EditLogs?days=' + document.getElementById('filterDays').value;
+            }
+
+            document.getElementById('btnQuery').addEventListener('click', go);
+            document.getElementById('filterDays').addEventListener('change', go);
+        })();
+    </script>
+}

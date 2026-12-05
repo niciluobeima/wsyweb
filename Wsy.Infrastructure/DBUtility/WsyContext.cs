@@ -11,7 +11,12 @@ namespace Wsy.Infrastructure.DBUtility
     /// 注意：这里刻意关闭了自动迁移（SetInitializer(null)），建库建表全部由
     /// DBScript 目录下的 SQL 脚本负责。理由是现场可能禁网、DBA 要审核脚本，
     /// 自动迁移在生产环境反而容易出事故。
+    ///
+    /// DbConfigurationType 必须声明成 MySqlEFConfiguration：
+    /// EF6 默认按 SQL Server 的方式开事务，换成 MySQL 后 SaveChanges 会抛
+    /// EntityException「error occurred while starting a transaction on the provider connection」。
     /// </summary>
+    [DbConfigurationType(typeof(MySql.Data.EntityFramework.MySqlEFConfiguration))]
     public class WsyContext : DbContext
     {
         public WsyContext() : base("name=WsyDb")
@@ -37,6 +42,8 @@ namespace Wsy.Infrastructure.DBUtility
         public DbSet<SYS_User> SYS_User { get; set; }
         public DbSet<SYS_Role> SYS_Role { get; set; }
         public DbSet<SYS_User_Role> SYS_User_Role { get; set; }
+
+        public DbSet<SYS_User_Device> SYS_User_Device { get; set; }
         public DbSet<SYS_Menu> SYS_Menu { get; set; }
         public DbSet<SYS_Role_Menu> SYS_Role_Menu { get; set; }
         public DbSet<SYS_LoginLog> SYS_LoginLog { get; set; }
@@ -48,6 +55,12 @@ namespace Wsy.Infrastructure.DBUtility
 
         /// <summary>数据修改审计日志</summary>
         public DbSet<MON_DataEditLog> MON_DataEditLog { get; set; }
+
+        /// <summary>设备在线状态变更记录（只增不改）</summary>
+        public DbSet<MON_DeviceStatusLog> MON_DeviceStatusLog { get; set; }
+
+        /// <summary>下发给设备的指令（后台写、设备上报时取走）</summary>
+        public DbSet<MON_DeviceCommand> MON_DeviceCommand { get; set; }
 
         #endregion
 

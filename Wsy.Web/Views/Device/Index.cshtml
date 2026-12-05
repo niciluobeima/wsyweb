@@ -1,4 +1,4 @@
-@using Wsy.Common.DtoModel
+﻿@using Wsy.Common.DtoModel
 @using Wsy.Common.Result
 @{
     ViewBag.Title = "设备管理";
@@ -6,16 +6,21 @@
     var areas = ViewBag.Areas as List<Wsy.Domain.Entitys.Monitor.MON_Area> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Area>();
     var deviceTypes = ViewBag.DeviceTypes as List<Wsy.Domain.Entitys.Monitor.MON_DeviceType> ?? new List<Wsy.Domain.Entitys.Monitor.MON_DeviceType>();
     var data = ViewBag.Data as PagedResult<DeviceListView> ?? new PagedResult<DeviceListView>();
+    var monTypes = ViewBag.MonTypes as List<Wsy.Domain.Entitys.Monitor.MON_Type> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
     bool canAdd = Can("device:add");
     bool canEdit = Can("device:edit");
     bool canDelete = Can("device:delete");
+    bool canBatch = Can("device:batch");
+    bool canImport = Can("device:import");
+    bool canExport = Can("device:export");
+    bool hasRowAction = canEdit || canDelete;
 }
 
 <div class="wsy-card device-filter-card">
     <div class="wsy-card-body">
         <div class="wsy-filter">
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">区域</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">区域</label>
                 <select class="form-select form-select-sm" id="filterArea">
                     <option value="">全部区域</option>
                     @foreach (var area in areas)
@@ -25,7 +30,7 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">型号</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">型号</label>
                 <select class="form-select form-select-sm" id="filterType">
                     <option value="">全部型号</option>
                     @foreach (var type in deviceTypes)
@@ -35,7 +40,7 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">状态</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">状态</label>
                 <select class="form-select form-select-sm" id="filterOnline">
                     <option value="">全部</option>
                     <option value="1" @(query.OnlineStatus == 1 ? "selected" : "")>在线</option>
@@ -43,7 +48,7 @@
                 </select>
             </div>
             <div style="flex:1 1 200px;">
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">关键字</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">关键字</label>
                 <input type="text" class="form-control form-control-sm" id="filterKeyword" placeholder="设备名称 / 编号 / 位置" value="@query.Keyword" />
             </div>
             <div>
@@ -57,7 +62,31 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-cpu"></i>设备列表</h3>
         <div class="d-flex gap-2 align-items-center">
-            <span style="font-size:12.5px;color:#94a3b8;">共 @data.Total 台</span>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">共 @data.Total 台</span>
+            @if (canBatch)
+            {
+                <button class="btn btn-sm btn-outline-primary" id="btnBatch" style="display:none;">
+                    <i class="bi bi-sliders me-1"></i>批量改阈值(<span id="batchCount">0</span>)
+                </button>
+            }
+            @if (canEdit)
+            {
+                <button class="btn btn-sm btn-outline-secondary" id="btnCommands">
+                    <i class="bi bi-send-check me-1"></i>下发记录
+                </button>
+            }
+            @if (canExport)
+            {
+                <button class="btn btn-sm btn-outline-secondary" id="btnExport">
+                    <i class="bi bi-box-arrow-up me-1"></i>导出
+                </button>
+            }
+            @if (canImport)
+            {
+                <button class="btn btn-sm btn-outline-secondary" id="btnImport">
+                    <i class="bi bi-box-arrow-in-down me-1"></i>导入
+                </button>
+            }
             @if (canAdd)
             {
                 <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增设备</button>
@@ -75,6 +104,10 @@
                 <table class="wsy-table">
                     <thead>
                         <tr>
+                            @if (canBatch)
+                            {
+                                <th style="width:34px;text-align:center;"><input type="checkbox" id="checkAll" title="全选本页" /></th>
+                            }
                             <th>设备编号</th>
                             <th>设备名称</th>
                             <th>型号</th>
@@ -83,24 +116,30 @@
                             <th>在线</th>
                             <th>最后数据</th>
                             <th>状态</th>
-                            <th style="width:110px;">操作</th>
+                            <th style="width:150px;">操作</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in data.Items)
                         {
                             <tr>
-                                <td><code style="color:#2563eb;">@item.DeviceNo</code></td>
+                                @if (canBatch)
+                                {
+                                    <td style="text-align:center;">
+                                        <input type="checkbox" class="row-check" value="@item.Id" data-no="@item.DeviceNo" />
+                                    </td>
+                                }
+                                <td><code style="color:var(--wsy-primary);">@item.DeviceNo</code></td>
                                 <td>
                                     <div>@item.DeviceName</div>
                                     @if (!string.IsNullOrEmpty(item.InstallAddress))
                                     {
-                                        <div style="font-size:11.5px;color:#94a3b8;">@item.InstallAddress</div>
+                                        <div style="font-size:11.5px;color:var(--wsy-text-dim);">@item.InstallAddress</div>
                                     }
                                 </td>
                                 <td>@item.DeviceTypeName</td>
                                 <td>@(string.IsNullOrEmpty(item.AreaName) ? "—" : item.AreaName)</td>
-                                <td style="font-size:12.5px;color:#475569;max-width:240px;">@(string.IsNullOrEmpty(item.TypeNames) ? "—" : item.TypeNames)</td>
+                                <td style="font-size:12.5px;color:var(--wsy-text-soft);max-width:240px;">@(string.IsNullOrEmpty(item.TypeNames) ? "—" : item.TypeNames)</td>
                                 <td>
                                     @if (item.OnlineStatus == 1)
                                     {
@@ -111,7 +150,7 @@
                                         <span class="wsy-tag gray"><span class="wsy-dot offline"></span>离线</span>
                                     }
                                 </td>
-                                <td style="font-size:12.5px;color:#6b7280;white-space:nowrap;">
+                                <td style="font-size:12.5px;color:var(--wsy-muted);white-space:nowrap;">
                                     @(item.LastDataTime.HasValue ? item.LastDataTime.Value.ToString("MM-dd HH:mm") : "—")
                                 </td>
                                 <td>
@@ -128,6 +167,8 @@
                                     @if (canEdit)
                                     {
                                         <button class="wsy-link-btn btn-edit" data-id="@item.Id">编辑</button>
+                                        <button class="wsy-link-btn btn-command" data-id="@item.Id"
+                                                data-name="@item.DeviceName" data-online="@item.OnlineStatus">下发</button>
                                     }
                                     @if (canDelete)
                                     {
@@ -159,6 +200,190 @@
     </div>
 </div>
 
+<!-- 下发显示值弹窗 -->
+@if (canEdit)
+{
+<div class="modal fade" id="commandModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-send me-1"></i>下发显示值到设备</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="cmdDeviceId" />
+
+                <div class="alert alert-warning" style="font-size:12.5px;line-height:1.85;padding:10px 12px;">
+                    改的是<strong>设备屏幕上的数字</strong>，不是系统里的显示值。
+                    服务器和设备之间没有直连通道，指令要等设备<strong>下次上报时</strong>才会被取走执行。
+                    <div id="cmdOfflineTip" style="display:none;color:var(--wsy-danger);margin-top:4px;">
+                        该设备当前离线，指令会一直排队，等它恢复上报后才生效。
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">设备</label>
+                    <div id="cmdDeviceName" style="font-weight:500;">—</div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">屏幕显示值</label>
+                    <div class="row" id="cmdInputs">
+                        <div class="col-12" style="font-size:12.5px;color:var(--wsy-text-dim);">加载中…</div>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:4px;">
+                        按这台设备配置的监测指标显示，留空的项不改；数值按指标的小数位传给设备
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">有效时长（秒）</label>
+                    <input type="number" class="form-control" id="cmdTtl" value="300" min="1" max="86400" />
+                    <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:4px;">
+                        到期后设备自动恢复实测值，避免一直停在假值上
+                    </div>
+                </div>
+
+                <div class="mb-1">
+                    <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 下发原因</label>
+                    <input type="text" class="form-control" id="cmdReason" maxlength="200"
+                           placeholder="例如：传感器送检，临时顶替" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSendCommand">确认下发</button>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<!-- 下发记录弹窗 -->
+@if (canEdit)
+{
+<div class="modal fade" id="commandsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-send-check me-1"></i>下发记录（最近 50 条）</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0" id="commandsBody">
+                <div class="wsy-empty">加载中…</div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<!-- 批量改阈值弹窗 -->
+@if (canBatch)
+{
+<div class="modal fade" id="batchModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-sliders me-1"></i>批量改阈值</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div style="background:var(--wsy-tint-blue);border:1px solid var(--wsy-tint-blue);color:var(--wsy-primary);font-size:13px;padding:10px 12px;border-radius:8px;margin-bottom:14px;">
+                    将对已选 <b id="batchSelected">0</b> 台设备统一设置。留空的项表示<strong>不修改</strong>；没有启用所选指标的设备会自动跳过，并在结果里列出来。
+                </div>
+                <div style="background:var(--wsy-tint-amber);border:1px solid var(--wsy-tint-amber);color:var(--wsy-warn);font-size:12.5px;padding:8px 12px;border-radius:8px;margin-bottom:14px;">
+                    想把上下限恢复成「字典默认值」，请用单台「编辑」处理——这里留空一律视为不改，避免批量误清。
+                </div>
+                <div class="mb-3">
+                    <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 监测指标</label>
+                    <select class="form-select" id="batchMonType">
+                        <option value="">请选择要修改的指标</option>
+                        @foreach (var t in monTypes)
+                        {
+                            <option value="@t.Id" data-min="@t.DefaultMin" data-max="@t.DefaultMax">@t.TypeName@(string.IsNullOrEmpty(t.Unit) ? "" : "（" + t.Unit + "）")</option>
+                        }
+                    </select>
+                    <div style="font-size:12px;color:var(--wsy-text-dim);margin-top:4px;" id="batchDefaultHint"></div>
+                </div>
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <label class="form-label">下限</label>
+                        <input type="number" step="0.001" class="form-control" id="batchMin" placeholder="留空不改" />
+                    </div>
+                    <div class="col-6 mb-3">
+                        <label class="form-label">上限</label>
+                        <input type="number" step="0.001" class="form-control" id="batchMax" placeholder="留空不改" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <label class="form-label">补偿值</label>
+                        <input type="number" step="0.001" class="form-control" id="batchOffset" placeholder="留空不改" />
+                        <div style="font-size:12px;color:var(--wsy-text-dim);margin-top:4px;">实际值 = 采集值 + 补偿</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <label class="form-label">报警开关</label>
+                        <select class="form-select" id="batchAlarm">
+                            <option value="">不改</option>
+                            <option value="1">开启</option>
+                            <option value="0">关闭</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="batchSkipped" style="font-size:12.5px;color:var(--wsy-warn);"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button class="btn btn-primary" id="btnBatchSave">确定修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<!-- 导入弹窗 -->
+@if (canImport)
+{
+<div class="modal fade" id="importModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-box-arrow-in-down me-1"></i>导入设备与阈值</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <a href="/Device/Template" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i>下载模板
+                    </a>
+                    <span style="font-size:12.5px;color:var(--wsy-muted);">
+                        建议流程：先「导出」拿到现有配置 → 在 Excel 里批量改 → 再导入回来
+                    </span>
+                </div>
+
+                <div style="background:var(--wsy-soft-bg);border:1px solid var(--wsy-border);border-radius:8px;padding:12px;font-size:12.5px;color:var(--wsy-text-soft);margin-bottom:14px;line-height:1.9;">
+                    · 设备按<strong>设备编号</strong>匹配：已有则更新，没有则新建（新建必须填设备名称和型号）<br />
+                    · 同一台设备多个指标时，从第二行起只填「设备编号 + 指标 + 阈值」，其余留空<br />
+                    · 留空的单元格表示<strong>不修改</strong>，不会把已有值清掉<br />
+                    · 有任何一行不合法，整份都不会写入，会列出具体行号
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">选择 Excel 文件（.xlsx）</label>
+                    <input type="file" class="form-control" id="importFile" accept=".xlsx" />
+                </div>
+
+                <div id="importResult"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button class="btn btn-primary" id="btnImportSave">开始导入</button>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
 <!-- 新增/编辑弹窗 -->
 <div class="modal fade" id="deviceModal" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -173,19 +398,19 @@
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 设备编号（箱号 BN）</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 设备编号（箱号 BN）</label>
                             <input type="text" class="form-control" id="deviceNo" maxlength="30" placeholder="与传感器上报的箱号一致" />
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 设备名称</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 设备名称</label>
                             <input type="text" class="form-control" id="deviceName" maxlength="50" placeholder="例如：一车间东侧温湿度" />
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 设备型号</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 设备型号</label>
                             <select class="form-select" id="deviceTypeId">
                                 <option value="">请选择型号</option>
                                 @foreach (var type in deviceTypes)
@@ -221,13 +446,25 @@
                     </div>
                     <div class="col-md-3">
                         <div class="mb-3">
-                            <label class="form-label">上传频率</label>
+                            <label class="form-label">上报周期（软件设定）</label>
                             <div class="input-group input-group-sm">
-                                <input type="number" class="form-control" id="uploadInterval" min="1" placeholder="不限" />
+                                <input type="number" class="form-control" id="uploadInterval" min="1" placeholder="出厂设置" />
                                 <span class="input-group-text">秒</span>
                             </div>
-                            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">
-                                期望设备多久上报一次；留空用出厂设置
+                            <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">
+                                设备多久上报一次；留空用出厂设置（下发设备需固件支持）
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label class="form-label">实测周期</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" class="form-control" id="measuredInterval" disabled placeholder="待测算" />
+                                <span class="input-group-text">秒</span>
+                            </div>
+                            <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">
+                                系统按设备实际上报间隔自动测算，用来核对设定值有没有生效
                             </div>
                         </div>
                     </div>
@@ -248,12 +485,12 @@
                     下发通道做好后会自动推给设备。
                 </div>
 
-                <div style="border-top:1px solid #e5e7eb;margin:6px 0 14px;"></div>
+                <div style="border-top:1px solid var(--wsy-border);margin:6px 0 14px;"></div>
 
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div>
                         <strong style="font-size:13.5px;">监测指标</strong>
-                        <span style="font-size:12px;color:#94a3b8;margin-left:8px;">勾选本设备实际启用的指标，并设置阈值</span>
+                        <span style="font-size:12px;color:var(--wsy-text-dim);margin-left:8px;">勾选本设备实际启用的指标，并设置阈值</span>
                     </div>
                     <div>
                         <button type="button" class="wsy-link-btn" id="btnCheckAll">全选</button>
@@ -261,7 +498,7 @@
                     </div>
                 </div>
 
-                <div id="monTypeWrap" style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+                <div id="monTypeWrap" style="border:1px solid var(--wsy-border);border-radius:8px;overflow:hidden;">
                     <div class="wsy-empty" style="padding:26px 16px;">
                         <i class="bi bi-arrow-up-circle"></i>请先选择设备型号
                     </div>
@@ -319,6 +556,223 @@
                 go(parseInt(btn.getAttribute('data-page'), 10));
             });
 
+            /* ---------- 勾选 / 批量改阈值 ---------- */
+
+            var batchModalEl = document.getElementById('batchModal');
+            var batchModal = batchModalEl ? new bootstrap.Modal(batchModalEl) : null;
+            var importModalEl = document.getElementById('importModal');
+            var importModal = importModalEl ? new bootstrap.Modal(importModalEl) : null;
+
+            function selectedIds() {
+                var list = [];
+                Array.prototype.forEach.call(document.querySelectorAll('.row-check:checked'), function (el) {
+                    list.push(parseInt(el.value, 10));
+                });
+                return list;
+            }
+
+            function refreshBatchBar() {
+                var boxes = document.querySelectorAll('.row-check');
+                var n = selectedIds().length;
+
+                var cnt = document.getElementById('batchCount');
+                if (cnt) cnt.textContent = n;
+
+                var btn = document.getElementById('btnBatch');
+                if (btn) btn.style.display = n > 0 ? '' : 'none';
+
+                var all = document.getElementById('checkAll');
+                if (all && boxes.length) all.checked = (n === boxes.length);
+            }
+
+            var checkAll = document.getElementById('checkAll');
+            if (checkAll) {
+                checkAll.addEventListener('change', function () {
+                    var on = checkAll.checked;
+                    Array.prototype.forEach.call(document.querySelectorAll('.row-check'), function (el) {
+                        el.checked = on;
+                    });
+                    refreshBatchBar();
+                });
+            }
+
+            var deviceTableWrap = document.querySelector('.device-table-scroll');
+            if (deviceTableWrap) {
+                deviceTableWrap.addEventListener('change', function (e) {
+                    if (e.target && e.target.classList.contains('row-check')) refreshBatchBar();
+                });
+            }
+
+            // 指标下拉：带出字典的默认范围，只作提示，不自动填（避免误覆盖各设备现值）
+            var batchMonType = document.getElementById('batchMonType');
+            if (batchMonType) {
+                batchMonType.addEventListener('change', function () {
+                    var opt = batchMonType.options[batchMonType.selectedIndex];
+                    var hint = document.getElementById('batchDefaultHint');
+                    if (!opt || !opt.value) { hint.textContent = ''; return; }
+
+                    var mn = opt.getAttribute('data-min');
+                    var mx = opt.getAttribute('data-max');
+                    hint.textContent = '该指标的字典默认范围：'
+                        + (mn ? mn : '不限') + ' ~ ' + (mx ? mx : '不限')
+                        + '（留空表示各设备保持现值）';
+                });
+            }
+
+            var btnBatch = document.getElementById('btnBatch');
+            if (btnBatch && batchModal) {
+                btnBatch.addEventListener('click', function () {
+                    document.getElementById('batchSelected').textContent = selectedIds().length;
+                    document.getElementById('batchSkipped').textContent = '';
+                    batchModal.show();
+                });
+            }
+
+            var btnBatchSave = document.getElementById('btnBatchSave');
+            if (btnBatchSave) {
+                btnBatchSave.addEventListener('click', function () {
+                    var ids = selectedIds();
+                    if (!ids.length) { wsy.error('请先勾选设备'); return; }
+
+                    var monTypeId = document.getElementById('batchMonType').value;
+                    if (!monTypeId) { wsy.error('请选择监测指标'); return; }
+
+                    var min = document.getElementById('batchMin').value.trim();
+                    var max = document.getElementById('batchMax').value.trim();
+                    var offset = document.getElementById('batchOffset').value.trim();
+                    var alarm = document.getElementById('batchAlarm').value;
+
+                    if (!min && !max && !offset && !alarm) {
+                        wsy.error('下限、上限、补偿、报警开关至少要填一项');
+                        return;
+                    }
+
+                    if (min && max && Number(min) > Number(max)) {
+                        wsy.error('下限不能大于上限');
+                        return;
+                    }
+
+                    btnBatchSave.disabled = true;
+
+                    wsy.post('/Device/BatchThreshold', {
+                        deviceIds: ids.join(','),
+                        monTypeId: monTypeId,
+                        minValue: min,
+                        maxValue: max,
+                        offset: offset,
+                        alarmEnabled: alarm
+                    }).then(function (res) {
+                        btnBatchSave.disabled = false;
+
+                        if (res.code !== 0) {
+                            wsy.error(res.message);
+                            return;
+                        }
+
+                        var skipped = (res.data && res.data.skipped) || [];
+                        wsy.ok(res.message);
+
+                        if (skipped.length) {
+                            // 有跳过的设备时多留一会儿，让人看清是哪几台
+                            document.getElementById('batchSkipped').textContent =
+                                '已跳过（这些设备没启用该指标）：' + skipped.join('、');
+                            setTimeout(function () { window.location.reload(); }, 2000);
+                        } else {
+                            setTimeout(function () { window.location.reload(); }, 600);
+                        }
+                    }).catch(function () {
+                        btnBatchSave.disabled = false;
+                    });
+                });
+            }
+
+            /* ---------- 导出 ---------- */
+
+            var btnExport = document.getElementById('btnExport');
+            if (btnExport) {
+                btnExport.addEventListener('click', function () {
+                    var q = buildQuery(1);
+                    var params = [];
+
+                    for (var k in q) {
+                        if (!q.hasOwnProperty(k)) continue;
+                        if (k === 'pageIndex' || k === 'pageSize') continue;
+                        var v = q[k];
+                        if (v === '' || v === null || v === undefined) continue;
+                        params.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
+                    }
+
+                    window.location.href = '/Device/ExportExcel' + (params.length ? '?' + params.join('&') : '');
+                });
+            }
+
+            /* ---------- 导入 ---------- */
+
+            var btnImport = document.getElementById('btnImport');
+            if (btnImport && importModal) {
+                btnImport.addEventListener('click', function () {
+                    document.getElementById('importFile').value = '';
+                    document.getElementById('importResult').innerHTML = '';
+                    importModal.show();
+                });
+            }
+
+            var btnImportSave = document.getElementById('btnImportSave');
+            if (btnImportSave) {
+                btnImportSave.addEventListener('click', function () {
+                    var input = document.getElementById('importFile');
+                    if (!input.files || !input.files.length) { wsy.error('请选择 Excel 文件'); return; }
+
+                    var file = input.files[0];
+                    if (!/\.xlsx$/i.test(file.name)) { wsy.error('只支持 .xlsx 文件，旧版 .xls 请先另存为 xlsx'); return; }
+
+                    var result = document.getElementById('importResult');
+                    result.innerHTML = '<div class="wsy-empty">导入中，请稍候…</div>';
+                    btnImportSave.disabled = true;
+
+                    var form = new FormData();
+                    form.append('file', file);
+
+                    fetch('/Device/ImportExcel', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        body: form
+                    }).then(function (r) {
+                        return r.json();
+                    }).then(function (res) {
+                        btnImportSave.disabled = false;
+
+                        if (res.code === 0) {
+                            result.innerHTML = '<div style="background:var(--wsy-tint-green);border:1px solid var(--wsy-tint-green);color:var(--wsy-success);padding:12px;border-radius:8px;font-size:13px;">'
+                                + wsy.escape(res.message) + '</div>';
+                            wsy.ok(res.message);
+                            setTimeout(function () { window.location.reload(); }, 1500);
+                            return;
+                        }
+
+                        var data = res.data || {};
+                        var html = '<div style="background:var(--wsy-tint-red);border:1px solid var(--wsy-tint-red);color:var(--wsy-danger);padding:12px;border-radius:8px;font-size:13px;">'
+                                 + wsy.escape(res.message) + '</div>';
+
+                        if (data.errors && data.errors.length) {
+                            html += '<div style="max-height:240px;overflow:auto;margin-top:10px;font-size:12.5px;'
+                                  + 'color:var(--wsy-text-soft);border:1px solid var(--wsy-border);border-radius:8px;padding:10px;background:var(--wsy-card-bg);">';
+                            data.errors.forEach(function (x) {
+                                html += '<div style="padding:2px 0;">' + wsy.escape(x) + '</div>';
+                            });
+                            html += '</div>';
+                        }
+
+                        result.innerHTML = html;
+                        wsy.error(res.message);
+                    }).catch(function () {
+                        btnImportSave.disabled = false;
+                        result.innerHTML = '<div class="wsy-empty">导入失败，请稍后重试</div>';
+                    });
+                });
+            }
+
             /* ---------- 指标区渲染 ---------- */
 
             function renderMonTypes(types, savedItems) {
@@ -360,8 +814,8 @@
                     html += '<tr data-type-id="' + t.id + '">'
                          + '<td><input type="checkbox" class="form-check-input mt-check" ' + checked + ' /></td>'
                          + '<td><strong>' + wsy.escape(t.typeName) + '</strong>'
-                         + '<span style="color:#94a3b8;font-size:11.5px;margin-left:6px;">' + wsy.escape(t.typeCode) + '</span></td>'
-                         + '<td style="color:#6b7280;">' + wsy.escape(t.unit || '') + '</td>'
+                         + '<span style="color:var(--wsy-text-dim);font-size:11.5px;margin-left:6px;">' + wsy.escape(t.typeCode) + '</span></td>'
+                         + '<td style="color:var(--wsy-muted);">' + wsy.escape(t.unit || '') + '</td>'
                          + '<td><input type="number" step="0.001" class="form-control form-control-sm mt-min" value="' + (min === null ? '' : min) + '" /></td>'
                          + '<td><input type="number" step="0.001" class="form-control form-control-sm mt-max" value="' + (max === null ? '' : max) + '" /></td>'
                          + '<td><input type="number" step="0.001" class="form-control form-control-sm mt-offset" placeholder="0" value="' + offset + '" /></td>'
@@ -410,6 +864,7 @@
                 document.getElementById('installAddress').value = '';
                 document.getElementById('installDate').value = '';
                 document.getElementById('uploadInterval').value = '';
+                document.getElementById('measuredInterval').value = '';
                 document.getElementById('deviceStatus').value = '1';
                 document.getElementById('remark').value = '';
                 document.getElementById('monTypeWrap').innerHTML =
@@ -443,6 +898,8 @@
                         document.getElementById('installDate').value = d.installDate ? String(d.installDate).substring(0, 10) : '';
                         document.getElementById('uploadInterval').value =
                             (d.uploadIntervalSeconds === null || d.uploadIntervalSeconds === undefined) ? '' : d.uploadIntervalSeconds;
+                        document.getElementById('measuredInterval').value =
+                            (d.measuredIntervalSeconds === null || d.measuredIntervalSeconds === undefined) ? '' : d.measuredIntervalSeconds;
                         document.getElementById('deviceStatus').value = d.status;
                         document.getElementById('remark').value = d.remark || '';
 
@@ -470,6 +927,177 @@
                     });
                 }
             });
+
+            /* ---------- 下发显示值到设备 ---------- */
+
+            var commandModalEl = document.getElementById('commandModal');
+            var commandModal = commandModalEl ? new bootstrap.Modal(commandModalEl) : null;
+            var commandsModalEl = document.getElementById('commandsModal');
+            var commandsModal = commandsModalEl ? new bootstrap.Modal(commandsModalEl) : null;
+
+            /* 按设备实际启用的指标动态生成输入框（温湿度两个、压差一个，都走同一套） */
+            function loadCmdInputs(deviceId) {
+                var box = document.getElementById('cmdInputs');
+                if (!box) return;
+                box.innerHTML = '<div class="col-12" style="font-size:12.5px;color:var(--wsy-text-dim);">加载中…</div>';
+
+                wsy.get('/Data/DeviceTypes', { deviceId: deviceId }).then(function (res) {
+                    var list = res && res.data;
+                    if (!list || !list.length) {
+                        box.innerHTML = '<div class="col-12" style="font-size:12.5px;color:var(--wsy-danger);">这台设备还没有配置监测指标，无法下发</div>';
+                        return;
+                    }
+
+                    var html = '';
+                    list.forEach(function (t) {
+                        html += '<div class="col-6">'
+                              + '<div class="mb-2">'
+                              + '<label class="form-label" style="margin-bottom:4px;">显示' + wsy.escape(t.name)
+                              + (t.unit ? '（' + wsy.escape(t.unit) + '）' : '')
+                              + '</label>'
+                              + '<input type="number" step="0.1" class="form-control cmd-value"'
+                              + ' data-mtid="' + t.id + '" placeholder="留空 = 不改" />'
+                              + '</div></div>';
+                    });
+                    box.innerHTML = html;
+                }).catch(function () {
+                    box.innerHTML = '<div class="col-12" style="font-size:12.5px;color:var(--wsy-danger);">指标加载失败，请关掉重开</div>';
+                });
+            }
+
+            if (commandModal) {
+                document.addEventListener('click', function (e) {
+                    var btn = e.target.closest('.btn-command');
+                    if (!btn) return;
+
+                    var deviceId = btn.getAttribute('data-id');
+                    document.getElementById('cmdDeviceId').value = deviceId;
+                    document.getElementById('cmdDeviceName').textContent = btn.getAttribute('data-name');
+                    document.getElementById('cmdTtl').value = '300';
+                    document.getElementById('cmdReason').value = '';
+
+                    loadCmdInputs(deviceId);
+
+                    // 离线设备取不走指令，提前说清楚，别让人以为点了就生效
+                    document.getElementById('cmdOfflineTip').style.display =
+                        btn.getAttribute('data-online') === '1' ? 'none' : 'block';
+
+                    commandModal.show();
+                });
+            }
+
+            var btnSend = document.getElementById('btnSendCommand');
+            if (btnSend) {
+                btnSend.addEventListener('click', function () {
+                    var deviceId = parseInt(document.getElementById('cmdDeviceId').value, 10) || 0;
+                    var ttl = parseInt(document.getElementById('cmdTtl').value, 10) || 0;
+                    var reason = document.getElementById('cmdReason').value.trim();
+
+                    if (!deviceId) { wsy.error('设备不正确'); return; }
+                    if (!reason) { wsy.error('请填写下发原因'); return; }
+                    if (!ttl || ttl < 1 || ttl > 86400) { wsy.error('有效时长要在 1 ~ 86400 秒之间'); return; }
+
+                    // 收集填了值的指标：{监测类型Id: 数值}
+                    var values = {};
+                    var count = 0;
+                    var bad = false;
+                    Array.prototype.forEach.call(document.querySelectorAll('#cmdInputs .cmd-value'), function (el) {
+                        var raw = (el.value || '').trim();
+                        if (!raw) return;
+                        if (!/^-?\d+(\.\d+)?$/.test(raw)) { bad = true; return; }
+                        values[el.getAttribute('data-mtid')] = Number(raw);
+                        count++;
+                    });
+
+                    if (bad) { wsy.error('显示值必须是数字'); return; }
+                    if (!count) { wsy.error('至少要填一个显示值'); return; }
+
+                    var data = {
+                        deviceId: deviceId,
+                        ttlSeconds: ttl,
+                        reason: reason,
+                        valuesJson: JSON.stringify(values)
+                    };
+
+                    btnSend.disabled = true;
+                    wsy.post('/Device/SendCommand', data).then(function (res) {
+                        btnSend.disabled = false;
+                        if (res.code === 0) {
+                            wsy.ok(res.message);
+                            commandModal.hide();
+                        } else {
+                            wsy.error(res.message);
+                        }
+                    }).catch(function () { btnSend.disabled = false; });
+                });
+            }
+
+            /* ---------- 下发记录 ---------- */
+
+            var btnCommands = document.getElementById('btnCommands');
+            if (btnCommands && commandsModal) {
+                btnCommands.addEventListener('click', function () {
+                    var body = document.getElementById('commandsBody');
+                    body.innerHTML = '<div class="wsy-empty">加载中…</div>';
+                    commandsModal.show();
+
+                    wsy.get('/Device/Commands').then(function (res) {
+                        if (res.code !== 0) {
+                            body.innerHTML = '<div class="wsy-empty">' + wsy.escape(res.message || '加载失败') + '</div>';
+                            return;
+                        }
+                        renderCommands(body, res.data || []);
+                    }).catch(function () {
+                        body.innerHTML = '<div class="wsy-empty">加载失败，请稍后重试</div>';
+                    });
+                });
+            }
+
+            function commandStatusTag(status, ackResult) {
+                if (status === 0) return '<span class="wsy-tag gray">待取走</span>';
+                if (status === 1) {
+                    return ackResult && ackResult.indexOf('失败') >= 0
+                        ? '<span class="wsy-tag red">执行失败</span>'
+                        : '<span class="wsy-tag blue">已下发</span>';
+                }
+                if (status === 2) return '<span class="wsy-tag green">已执行</span>';
+                if (status === 3) return '<span class="wsy-tag gray">已过期</span>';
+                return '<span class="wsy-tag gray">已取消</span>';
+            }
+
+            function renderCommands(body, list) {
+                if (!list.length) {
+                    body.innerHTML = '<div class="wsy-empty"><i class="bi bi-inbox"></i>还没有下发过指令</div>';
+                    return;
+                }
+
+                var html = '<table class="wsy-table"><thead><tr>'
+                         + '<th style="width:160px;">设备</th>'
+                         + '<th style="width:110px;">下发内容</th>'
+                         + '<th style="width:70px;">时长</th>'
+                         + '<th style="width:90px;">状态</th>'
+                         + '<th>原因 / 回执</th>'
+                         + '<th style="width:80px;">操作人</th>'
+                         + '<th style="width:130px;">下发时间</th>'
+                         + '</tr></thead><tbody>';
+
+                list.forEach(function (x) {
+                    html += '<tr>'
+                          + '<td>' + wsy.escape(x.deviceName)
+                          + '<div style="font-size:11.5px;color:var(--wsy-text-dim);">编号 ' + wsy.escape(x.deviceNo) + '</div></td>'
+                          + '<td>' + wsy.escape(x.commandType === 'clear' ? '恢复实测' : (x.payload || '')) + '</td>'
+                          + '<td>' + x.ttlSeconds + ' 秒</td>'
+                          + '<td>' + commandStatusTag(x.status, x.ackResult) + '</td>'
+                          + '<td style="font-size:12.5px;">' + wsy.escape(x.reason || '')
+                          + (x.ackResult ? '<div style="color:var(--wsy-muted);">' + wsy.escape(x.ackResult) + '</div>' : '')
+                          + '</td>'
+                          + '<td style="font-size:12.5px;color:var(--wsy-muted);">' + wsy.escape(x.operatorName || '—') + '</td>'
+                          + '<td style="font-size:12.5px;color:var(--wsy-muted);">' + wsy.escape(x.createTime) + '</td>'
+                          + '</tr>';
+                });
+
+                body.innerHTML = html + '</tbody></table>';
+            }
 
             /* ---------- 保存 ---------- */
 
@@ -520,6 +1148,7 @@
                     AreaId: document.getElementById('areaId').value || '',
                     InstallAddress: document.getElementById('installAddress').value.trim(),
                     InstallDate: document.getElementById('installDate').value,
+                    // 软件设定的上报周期；实测周期只读，不提交
                     UploadIntervalSeconds: document.getElementById('uploadInterval').value || null,
                     Status: document.getElementById('deviceStatus').value,
                     Remark: document.getElementById('remark').value.trim(),

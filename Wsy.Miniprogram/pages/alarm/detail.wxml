@@ -1,0 +1,59 @@
+<view class="page">
+
+  <view class="empty" wx:if="{{loading}}">
+    <view class="empty-icon">…</view>
+    <view class="empty-title">加载中</view>
+  </view>
+
+  <view class="empty" wx:elif="{{error}}">
+    <view class="empty-icon">!</view>
+    <view class="empty-title">{{error}}</view>
+    <view class="empty-tip" bindtap="load" style="color:#2563eb;">点击重试</view>
+  </view>
+
+  <block wx:else>
+
+    <view class="card">
+      <view class="alarm-top">
+        <view class="alarm-device">{{detail.deviceName}}</view>
+        <view class="tag {{detail.levelClass}}">{{detail.levelText}}</view>
+      </view>
+
+      <view class="alarm-content">{{detail.content}}</view>
+
+      <view class="alarm-foot">
+        <view>
+          {{detail.alarmTime}}
+          <text wx:if="{{detail.areaName}}"> · {{detail.areaName}}</text>
+        </view>
+        <view class="tag {{detail.statusClass}}">{{detail.statusText}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="kv"><text class="kv-label">报警值</text><text class="kv-value strong">{{detail.valueText}}</text></view>
+      <view class="kv"><text class="kv-label">正常范围</text><text class="kv-value">{{detail.rangeText}}</text></view>
+      <view class="kv"><text class="kv-label">监测指标</text><text class="kv-value">{{detail.typeName}}</text></view>
+      <view class="kv" wx:if="{{detail.deviceNo}}"><text class="kv-label">设备编号</text><text class="kv-value">{{detail.deviceNo}}</text></view>
+    </view>
+
+    <view class="card" wx:if="{{detail.status !== 0}}">
+      <view class="card-head">
+        <view class="card-title">处理结果</view>
+      </view>
+      <view class="kv"><text class="kv-label">处理人</text><text class="kv-value">{{detail.handleUserName || '--'}}</text></view>
+      <view class="kv"><text class="kv-label">处理时间</text><text class="kv-value">{{detail.handleTime || '--'}}</text></view>
+      <view class="kv" wx:if="{{detail.handleRemark}}"><text class="kv-label">处理说明</text><text class="kv-value">{{detail.handleRemark}}</text></view>
+    </view>
+
+    <view class="actions" wx:if="{{detail.status === 0}}">
+      <view class="btn-mini ghost wide" bindtap="onHandle" data-status="2">忽略</view>
+      <view class="btn-mini primary wide" bindtap="onHandle" data-status="1">标记已处理</view>
+    </view>
+
+    <view class="actions">
+      <view class="btn-mini ghost wide" bindtap="onGoDevice">查看该设备实时数据</view>
+    </view>
+
+  </block>
+</view>

@@ -1,0 +1,39 @@
+<view class="page">
+  <view class="card" style="margin-top:24rpx;">
+    <view style="font-size:30rpx;font-weight:600;color:#1f2d3d;">完善你的资料</view>
+    <view style="font-size:23rpx;color:#8794a5;margin-top:10rpx;line-height:1.7;">
+      微信只知道你的身份标识，不知道姓名和电话。
+      补全后管理员才能给你安排报警通知。
+    </view>
+
+    <view class="form-item" style="margin-top:32rpx;">
+      <view style="font-size:24rpx;color:#5b6b7f;margin-bottom:10rpx;">姓名</view>
+      <input class="form-input"
+             placeholder="请输入真实姓名"
+             placeholder-class="search-placeholder"
+             value="{{realName}}"
+             maxlength="20"
+             bindinput="onNameInput" />
+    </view>
+
+    <view class="form-item">
+      <view style="font-size:24rpx;color:#5b6b7f;margin-bottom:10rpx;">手机号</view>
+      <input class="form-input"
+             type="number"
+             placeholder="11 位手机号"
+             placeholder-class="search-placeholder"
+             value="{{phone}}"
+             maxlength="11"
+             bindinput="onPhoneInput" />
+    </view>
+
+    <button class="btn-primary" bindtap="onSave" disabled="{{saving}}" style="margin-top:16rpx;">
+      {{saving ? '保存中...' : '保存'}}
+    </button>
+
+    <view wx:if="{{tip}}" style="margin-top:20rpx;font-size:24rpx;color:#dc2626;
+                                  line-height:1.7;text-align:center;">
+      {{tip}}
+    </view>
+  </view>
+</view>

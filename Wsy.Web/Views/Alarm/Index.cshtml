@@ -1,4 +1,4 @@
-@using Wsy.Common.DtoModel
+﻿@using Wsy.Common.DtoModel
 @using Wsy.Common.Result
 @{
     ViewBag.Title = "报警管理";
@@ -14,7 +14,7 @@
     <div class="wsy-card-body">
         <div class="wsy-filter">
             <div style="flex:0 0 200px;">
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">设备</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">设备</label>
                 <select class="form-select form-select-sm" id="filterDevice">
                     <option value="">全部设备</option>
                     @foreach (var device in devices)
@@ -24,7 +24,7 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">指标</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">指标</label>
                 <select class="form-select form-select-sm" id="filterType">
                     <option value="">全部指标</option>
                     @foreach (var type in types)
@@ -34,16 +34,17 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">状态</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">状态</label>
                 <select class="form-select form-select-sm" id="filterStatus">
                     <option value="">全部</option>
                     <option value="0" @(query.Status == 0 ? "selected" : "")>未处理</option>
                     <option value="1" @(query.Status == 1 ? "selected" : "")>已处理</option>
                     <option value="2" @(query.Status == 2 ? "selected" : "")>已忽略</option>
+                    <option value="3" @(query.Status == 3 ? "selected" : "")>已恢复</option>
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">级别</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">级别</label>
                 <select class="form-select form-select-sm" id="filterLevel">
                     <option value="">全部</option>
                     <option value="1" @(query.AlarmLevel == 1 ? "selected" : "")>提示</option>
@@ -52,11 +53,11 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">开始时间</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">开始时间</label>
                 <input type="date" class="form-control form-control-sm" id="filterBegin" value="@(query.BeginTime.HasValue ? query.BeginTime.Value.ToString("yyyy-MM-dd") : "")" />
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">结束时间</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">结束时间</label>
                 <input type="date" class="form-control form-control-sm" id="filterEnd" value="@(query.EndTime.HasValue ? query.EndTime.Value.ToString("yyyy-MM-dd") : "")" />
             </div>
             <div>
@@ -70,7 +71,7 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-bell"></i>报警记录</h3>
         <div class="d-flex gap-2 align-items-center">
-            <span style="font-size:12.5px;color:#94a3b8;">共 @data.Total 条</span>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">共 @data.Total 条</span>
             @if (canExport)
             {
                 <button class="btn btn-sm btn-outline-success" id="btnExport"><i class="bi bi-file-earmark-excel me-1"></i>导出 Excel</button>
@@ -102,6 +103,7 @@
                             <th>设备</th>
                             <th>指标</th>
                             <th>报警内容</th>
+                            <th style="width:120px;">推送进度</th>
                             <th>状态</th>
                             <th>处理人</th>
                             @if (canHandle)
@@ -137,13 +139,28 @@
                                         <span class="wsy-tag blue">提示</span>
                                     }
                                 </td>
-                                <td style="white-space:nowrap;color:#6b7280;">@item.AlarmTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td style="white-space:nowrap;color:var(--wsy-muted);">@item.AlarmTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
                                 <td>
                                     <div>@item.DeviceName</div>
-                                    <div style="font-size:11.5px;color:#94a3b8;">@item.DeviceNo @(string.IsNullOrEmpty(item.AreaName) ? "" : "· " + item.AreaName)</div>
+                                    <div style="font-size:11.5px;color:var(--wsy-text-dim);">@item.DeviceNo @(string.IsNullOrEmpty(item.AreaName) ? "" : "· " + item.AreaName)</div>
                                 </td>
                                 <td>@item.TypeName</td>
                                 <td>@item.AlarmContent</td>
+                                <td>
+                                    @if (string.IsNullOrEmpty(item.NotifyLevelName))
+                                    {
+                                        <span style="font-size:12px;color:var(--wsy-text-soft);">未推送</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag blue">@item.NotifyLevelName</span>
+                                        <div style="font-size:11.5px;color:var(--wsy-text-dim);">
+                                            @(item.NotifyTime.HasValue ? item.NotifyTime.Value.ToString("HH:mm") : "")
+                                            @if (item.PushStatus == 2) { <text>· 推送失败</text> }
+                                            else if (item.PushStatus == 3) { <text>· 本级无人</text> }
+                                        </div>
+                                    }
+                                </td>
                                 <td>
                                     @if (item.Status == 0)
                                     {
@@ -153,6 +170,10 @@
                                     {
                                         <span class="wsy-tag green">已处理</span>
                                     }
+                                    else if (item.Status == 3)
+                                    {
+                                        <span class="wsy-tag blue">已恢复</span>
+                                    }
                                     else
                                     {
                                         <span class="wsy-tag gray">已忽略</span>
@@ -161,12 +182,17 @@
                                 <td>
                                     @if (item.Status == 0)
                                     {
-                                        <span style="color:#cbd5e1;">—</span>
+                                        <span style="color:var(--wsy-text-soft);">—</span>
+                                    }
+                                    else if (item.Status == 3)
+                                    {
+                                        <span style="color:var(--wsy-primary);">系统自动</span>
+                                        <span style="font-size:11.5px;color:var(--wsy-text-dim);">@(item.RecoverTime.HasValue ? item.RecoverTime.Value.ToString("MM-dd HH:mm") : "")</span>
                                     }
                                     else
                                     {
                                         <span>@item.HandleUserName</span>
-                                        <span style="font-size:11.5px;color:#94a3b8;">@(item.HandleTime.HasValue ? item.HandleTime.Value.ToString("MM-dd HH:mm") : "")</span>
+                                        <span style="font-size:11.5px;color:var(--wsy-text-dim);">@(item.HandleTime.HasValue ? item.HandleTime.Value.ToString("MM-dd HH:mm") : "")</span>
                                     }
                                 </td>
                                 @if (canHandle)
@@ -179,7 +205,7 @@
                                         }
                                         else if (!string.IsNullOrEmpty(item.HandleRemark))
                                         {
-                                            <span style="font-size:12px;color:#94a3b8;" title="@item.HandleRemark">
+                                            <span style="font-size:12px;color:var(--wsy-text-dim);" title="@item.HandleRemark">
                                                 @(item.HandleRemark.Length > 10 ? item.HandleRemark.Substring(0, 10) + "…" : item.HandleRemark)
                                             </span>
                                         }
@@ -221,7 +247,7 @@
             <div class="modal-body">
                 <input type="hidden" id="handleId" />
                 <input type="hidden" id="handleStatus" />
-                <div class="mb-2" style="font-size:13px;color:#64748b;">
+                <div class="mb-2" style="font-size:13px;color:var(--wsy-muted);">
                     处理意见会记入操作日志，便于事后追溯。
                 </div>
                 <textarea class="form-control" id="handleRemark" rows="3" placeholder="例如：已到现场检查，为设备校准偏差 / 已通知维修"></textarea>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Wsy.AppService.IAppServices;
@@ -53,6 +53,18 @@ namespace Wsy.AppService.AppServices
                 return LoginResult.Fail("账号或密码不正确");
             }
 
+            // 后台登录权限：由管理员在「用户管理」里逐人勾选（AllowWebLogin），
+            // 不做按层级的自动推断 —— 谁能看后台是管理决定，不是职位推断。
+            //
+            // 放在密码校验之后：密码错的时候不该暴露"这个账号有没有后台权限"。
+            if (!user.AllowWebLogin)
+            {
+                _sys.WriteLoginLog(user.Id, userName, ip, userAgent, false, "仅限小程序使用");
+                return LoginResult.Fail("该账号仅限小程序使用，不能登录后台。如需开通请联系管理员。");
+            }
+
+            var roleIdsForCheck = _sys.GetRoleIdsByUserId(user.Id);
+
             // 更新最后登录信息
             var tracked = _db.SYS_User.Find(user.Id);
             if (tracked != null)
@@ -64,7 +76,7 @@ namespace Wsy.AppService.AppServices
 
             _sys.WriteLoginLog(user.Id, userName, ip, userAgent, true, "登录成功");
 
-            var roleIds = _sys.GetRoleIdsByUserId(user.Id);
+            var roleIds = roleIdsForCheck;
             var roleNames = roleIds.Count == 0
                 ? ""
                 : string.Join("、", _db.SYS_Role.AsNoTracking()

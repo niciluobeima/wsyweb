@@ -1,0 +1,197 @@
+﻿@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "达标率";
+    var devices = ViewBag.Devices as List<DeviceListView> ?? new List<DeviceListView>();
+    int deviceId = ViewBag.DeviceId == null ? 0 : (int)ViewBag.DeviceId;
+}
+
+<div class="wsy-card history-filter-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div style="flex:0 0 220px;">
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">设备</label>
+                <select class="form-select form-select-sm" id="filterDevice">
+                    <option value="0">请选择设备</option>
+                    @foreach (var device in devices)
+                    {
+                        <option value="@device.Id" @(deviceId == device.Id ? "selected" : "")>
+                            @device.DeviceName（@device.DeviceNo）
+                        </option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">统计粒度</label>
+                <select class="form-select form-select-sm" id="filterPeriod">
+                    <option value="1">按日</option>
+                    <option value="2">按月</option>
+                    <option value="3">按年</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">开始日期</label>
+                <input type="date" class="form-control form-control-sm" id="filterBegin" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">结束日期</label>
+                <input type="date" class="form-control form-control-sm" id="filterEnd" />
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnSearch"><i class="bi bi-search me-1"></i>查询</button>
+                @if (Can("data:compliance"))
+                {
+                    <button class="btn btn-sm btn-outline-success ms-1" id="btnExport"><i class="bi bi-file-earmark-excel me-1"></i>导出 Excel</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-patch-check"></i>达标率</h3>
+        <span style="font-size:12.5px;color:var(--wsy-text-dim);" id="totalTip"></span>
+    </div>
+    <div class="wsy-card-body p-0">
+        <div id="tableWrap">
+            <div class="wsy-empty"><i class="bi bi-inbox"></i>请选择设备并查询</div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var periodEl = document.getElementById('filterPeriod');
+            var beginEl = document.getElementById('filterBegin');
+            var endEl = document.getElementById('filterEnd');
+
+            function fmt(d) {
+                function p(n) { return n < 10 ? '0' + n : '' + n; }
+                return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+            }
+
+            /** 粒度不同，默认时间范围不同：按日看一个月、按月看一年、按年看三年 */
+            function defaultRange() {
+                var now = new Date();
+                var begin = new Date(now.getTime());
+
+                if (periodEl.value === '3') {
+                    begin.setFullYear(now.getFullYear() - 2, 0, 1);
+                } else if (periodEl.value === '2') {
+                    begin.setMonth(now.getMonth() - 11, 1);
+                } else {
+                    begin.setDate(now.getDate() - 29);
+                }
+
+                beginEl.value = fmt(begin);
+                endEl.value = fmt(now);
+            }
+
+            function rateColor(rate) {
+                if (rate >= 99) return 'var(--wsy-success)';
+                if (rate >= 95) return 'var(--wsy-warn)';
+                return 'var(--wsy-danger)';
+            }
+
+            function load() {
+                var deviceId = document.getElementById('filterDevice').value;
+                if (!deviceId || deviceId === '0') { wsy.error('请先选择设备'); return; }
+
+                var wrap = document.getElementById('tableWrap');
+                wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-hourglass-split"></i>查询中…</div>';
+
+                wsy.get('/Data/ComplianceData', {
+                    deviceId: deviceId,
+                    periodType: periodEl.value,
+                    beginTime: beginEl.value || '',
+                    endTime: endEl.value || ''
+                }).then(function (res) {
+                    if (res.code !== 0) {
+                        wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-exclamation-triangle"></i>' + wsy.escape(res.message || '查询失败') + '</div>';
+                        return;
+                    }
+
+                    var rows = res.data || [];
+                    if (!rows.length) {
+                        wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-inbox"></i>该时间段没有达标率数据'
+                            + '<div style="margin-top:8px;font-size:12px;color:var(--wsy-text-soft);">'
+                            + '达标率由后台任务按天统计，刚上线或刚改完阈值时需等几分钟；'
+                            + '指标未配置上下限时也不统计。</div></div>';
+                        document.getElementById('totalTip').textContent = '';
+                        return;
+                    }
+
+                    var periodName = periodEl.value === '3' ? '年' : (periodEl.value === '2' ? '月' : '日');
+
+                    var html = '<table class="wsy-table"><thead><tr>'
+                             + '<th style="width:140px;">' + periodName + '份</th>'
+                             + '<th style="width:120px;">指标</th>'
+                             + '<th style="width:110px;">采样条数</th>'
+                             + '<th style="width:110px;">达标条数</th>'
+                             + '<th style="width:110px;">未达标</th>'
+                             + '<th>达标率</th>'
+                             + '</tr></thead><tbody>';
+
+                    rows.forEach(function (r) {
+                        var rate = Number(r.rate || 0);
+                        var color = rateColor(rate);
+                        var width = Math.max(0, Math.min(100, rate));
+
+                        html += '<tr>'
+                             + '<td style="white-space:nowrap;">' + wsy.escape(r.periodKey) + '</td>'
+                             + '<td>' + wsy.escape(r.typeName || ('指标' + r.monTypeId)) + '</td>'
+                             + '<td class="num">' + r.totalCount + '</td>'
+                             + '<td class="num">' + r.okCount + '</td>'
+                             + '<td class="num" style="color:' + (r.ngCount > 0 ? 'var(--wsy-danger)' : 'var(--wsy-text-dim)') + ';">' + r.ngCount + '</td>'
+                             + '<td>'
+                             + '<div style="display:flex;align-items:center;gap:8px;">'
+                             + '<div style="flex:1;max-width:220px;height:6px;background:var(--wsy-border);border-radius:3px;overflow:hidden;">'
+                             + '<div style="width:' + width + '%;height:100%;background:' + color + ';"></div>'
+                             + '</div>'
+                             + '<span style="font-weight:600;color:' + color + ';">' + rate.toFixed(2) + '%</span>'
+                             + '</div>'
+                             + '</td>'
+                             + '</tr>';
+                    });
+
+                    html += '</tbody></table>';
+                    wrap.innerHTML = html;
+
+                    document.getElementById('totalTip').textContent = '共 ' + rows.length + ' 行';
+                }).catch(function () { });
+            }
+
+            periodEl.addEventListener('change', function () {
+                defaultRange();
+                if (document.getElementById('filterDevice').value !== '0') load();
+            });
+
+            document.getElementById('filterDevice').addEventListener('change', function () {
+                if (!this.value || this.value === '0') return;
+                load();
+            });
+
+            document.getElementById('btnSearch').addEventListener('click', load);
+
+            var exportBtn = document.getElementById('btnExport');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', function () {
+                    var deviceId = document.getElementById('filterDevice').value;
+                    if (!deviceId || deviceId === '0') { wsy.error('请先选择设备'); return; }
+
+                    window.location.href = '/Data/ComplianceExport?deviceId=' + encodeURIComponent(deviceId)
+                                         + '&periodType=' + encodeURIComponent(periodEl.value)
+                                         + '&beginTime=' + encodeURIComponent(beginEl.value || '')
+                                         + '&endTime=' + encodeURIComponent(endEl.value || '');
+                });
+            }
+
+            defaultRange();
+
+            if (document.getElementById('filterDevice').value !== '0') {
+                load();
+            }
+        })();
+    </script>
+}

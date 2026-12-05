@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "区域管理";
     var data = ViewBag.Data as List<Wsy.Domain.Entitys.Monitor.MON_Area> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Area>();
     bool canAdd = Can("area:add");
@@ -36,10 +36,10 @@
                     @foreach (var item in data)
                     {
                         <tr>
-                            <td style="color:#94a3b8;">@item.Sort</td>
+                            <td style="color:var(--wsy-text-dim);">@item.Sort</td>
                             <td><strong>@item.AreaName</strong></td>
-                            <td><code style="color:#2563eb;">@item.AreaCode</code></td>
-                            <td style="font-size:12.5px;color:#475569;">@item.Remark</td>
+                            <td><code style="color:var(--wsy-primary);">@item.AreaCode</code></td>
+                            <td style="font-size:12.5px;color:var(--wsy-text-soft);">@item.Remark</td>
                             <td>
                                 @if (item.Status == 1)
                                 {
@@ -78,7 +78,7 @@
             <div class="modal-body">
                 <input type="hidden" id="areaId" value="0" />
                 <div class="mb-3">
-                    <label class="form-label"><span style="color:#dc2626;">*</span> 区域名称</label>
+                    <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 区域名称</label>
                     <input type="text" class="form-control" id="areaName" maxlength="50" placeholder="例如：一车间" />
                 </div>
                 <div class="row">

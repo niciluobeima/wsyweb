@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
+using Wsy.Common.DtoModel;
 using Wsy.AppService.IAppServices;
 using Wsy.Common.Constants;
 using Wsy.Common.Helper;
@@ -28,6 +29,33 @@ namespace Wsy.AppService.AppServices
 
         #region 用户
 
+        /// <summary>
+        /// 分页取用户。排序固定按 Id，保证翻页时顺序稳定（否则同一次查询两次顺序可能不同，
+        /// 会出现某条记录在两页里都出现、或者漏掉）。
+        /// </summary>
+        public List<SYS_User> GetUsersPaged(string keyword, int pageIndex, int pageSize, out int total)
+        {
+            if (pageIndex < 1) pageIndex = 1;
+            if (pageSize < 1) pageSize = 20;
+
+            var q = _db.SYS_User.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                string kw = keyword.Trim();
+                q = q.Where(x => x.UserName.Contains(kw)
+                              || x.RealName.Contains(kw)
+                              || x.Phone.Contains(kw));
+            }
+
+            total = q.Count();
+
+            return q.OrderBy(x => x.Id)
+                    .Skip((pageIndex - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToList();
+        }
+
         public List<SYS_User> GetUsers(string keyword)
         {
             var q = _db.SYS_User.AsNoTracking().AsQueryable();
@@ -49,13 +77,19 @@ namespace Wsy.AppService.AppServices
                         where userIds.Contains(ur.UserId)
                         select new { ur.UserId, r.RoleName })
                        .ToList()
-                       .GroupBy(x => x.UserId)
-                       .ToDictionary(g => g.Key, g => string.Join("、", g.Select(x => x.RoleName)));
+                                 .GroupBy(x => x.UserId)
+                                 .ToDictionary(g => g.Key, g => string.Join("、", g.Select(x => x.RoleName)));
+
+            // 报警层级名：列表要显示「这个人收报警时属于哪一级」
+            var levelNames = _db.SYS_AlertLevel.AsNoTracking()
+                                 .ToDictionary(x => x.Id, x => x.LevelName);
 
             foreach (var user in list)
             {
                 user.PasswordHash = null; // 绝不把散列传到页面
                 user.RoleNames = maps.ContainsKey(user.Id) ? maps[user.Id] : "";
+                user.AlertLevelName = user.AlertLevelId.HasValue && levelNames.ContainsKey(user.AlertLevelId.Value)
+                    ? levelNames[user.AlertLevelId.Value] : "";
             }
 
             return list;
@@ -75,6 +109,16 @@ namespace Wsy.AppService.AppServices
 
         public bool SaveUser(SYS_User user, string password, int[] roleIds, out string message)
         {
+            return SaveUser(user, password, roleIds, null, out message);
+        }
+
+        /// <summary>
+        /// 新增或修改用户。
+        /// deviceIds 为 null 表示这次不改设备分配（比如只改了个名字）；
+        /// 传空数组表示清空（这个人不再负责任何设备）。
+        /// </summary>
+        public bool SaveUser(SYS_User user, string password, int[] roleIds, int[] deviceIds, out string message)
+        {
             message = "";
 
             if (user == null || string.IsNullOrWhiteSpace(user.UserName))
@@ -85,17 +129,50 @@ namespace Wsy.AppService.AppServices
 
             user.UserName = user.UserName.Trim();
 
-            if (_sys.UserNameExists(user.UserName, user.Id))
+            bool isNew = user.Id == 0;
+            var existing = isNew ? null : _db.SYS_User.Find(user.Id);
+
+            if (!isNew && existing == null)
+            {
+                message = "用户不存在";
+                return false;
+            }
+
+            // 新建账号时补创建时间。不补的话 DateTime 默认值是 0001-01-01，
+            // 超出 MySQL DATETIME 的下限（1000 年），插入会直接报错。
+            if (isNew) user.CreateTime = DateTime.Now;
+
+            // 账号名是登录凭据（后台登录、小程序账号密码登录都用它），建好之后不允许改。
+            // 前端编辑时输入框已置灰，这里再兜一层：直接以库里的名字为准，忽略请求里带来的新名字。
+            if (!isNew)
+            {
+                user.UserName = existing.UserName;
+            }
+
+            if (isNew && _sys.UserNameExists(user.UserName, 0))
             {
                 message = "账号「" + user.UserName + "」已存在";
                 return false;
             }
 
-            bool isNew = user.Id == 0;
-
-            if (isNew && string.IsNullOrWhiteSpace(password))
+            // 手机号是小程序登录的唯一凭据，必须填且不能重复
+            if (!string.IsNullOrWhiteSpace(user.Phone))
             {
-                message = "新增用户必须设置密码";
+                user.Phone = user.Phone.Trim();
+                bool phoneDup = _db.SYS_User.Any(x => x.Phone == user.Phone && x.Id != user.Id);
+                if (phoneDup)
+                {
+                    message = "手机号「" + user.Phone + "」已被其他账号使用";
+                    return false;
+                }
+            }
+
+            // 只做小程序的人（AllowWebLogin = 0）不需要密码，靠微信手机号登录
+            bool needPassword = user.AllowWebLogin;
+
+            if (needPassword && isNew && string.IsNullOrWhiteSpace(password))
+            {
+                message = "允许登录后台的账号必须设置密码";
                 return false;
             }
 
@@ -107,27 +184,22 @@ namespace Wsy.AppService.AppServices
 
             if (isNew)
             {
-                user.PasswordHash = SecurityHelper.HashPassword(password);
+                user.PasswordHash = string.IsNullOrWhiteSpace(password) ? null : SecurityHelper.HashPassword(password);
                 user.CreateTime = DateTime.Now;
                 _db.SYS_User.Add(user);
                 _db.SaveChanges();
             }
             else
             {
-                var entity = _db.SYS_User.Find(user.Id);
-                if (entity == null)
-                {
-                    message = "用户不存在";
-                    return false;
-                }
+                var entity = existing;
 
-                entity.UserName = user.UserName;
                 entity.RealName = user.RealName;
                 entity.Phone = user.Phone;
                 entity.Email = user.Email;
                 entity.Status = user.Status;
                 entity.Remark = user.Remark;
                 entity.AlertLevelId = user.AlertLevelId;
+                entity.AllowWebLogin = user.AllowWebLogin;
                 entity.UpdateTime = DateTime.Now;
 
                 if (!string.IsNullOrWhiteSpace(password))
@@ -138,7 +210,162 @@ namespace Wsy.AppService.AppServices
             }
 
             _sys.SaveUserRoles(user.Id, roleIds ?? new int[0]);
+
+            // 负责设备：只有明确传了才改（null 表示这次不动）
+            if (deviceIds != null)
+            {
+                var old = _db.SYS_User_Device.Where(x => x.UserId == user.Id).ToList();
+                if (old.Count > 0) _db.SYS_User_Device.RemoveRange(old);
+
+                foreach (int deviceId in deviceIds.Distinct())
+                {
+                    if (deviceId <= 0) continue;
+                    _db.SYS_User_Device.Add(new SYS_User_Device
+                    {
+                        UserId = user.Id,
+                        DeviceId = deviceId,
+                        CreateTime = DateTime.Now
+                    });
+                }
+                _db.SaveChanges();
+            }
+
             message = "保存成功";
+            return true;
+        }
+
+        /// <summary>取某人负责的设备 Id。</summary>
+        public List<int> GetUserDeviceIds(int userId)
+        {
+            return _db.SYS_User_Device.AsNoTracking()
+                      .Where(x => x.UserId == userId)
+                      .Select(x => x.DeviceId)
+                      .ToList();
+        }
+
+        /// <summary>
+        /// 取一个已绑定微信的用户 openid，用于微信配置连通性测试（发测试消息）。
+        /// 优先取当前登录用户，没有就取任意一个绑了微信的。
+        /// </summary>
+        public string GetTestOpenId(int preferUserId)
+        {
+            var self = _db.SYS_User.AsNoTracking()
+                          .Where(x => x.Id == preferUserId && x.OpenId != null && x.OpenId != "")
+                          .Select(x => x.OpenId)
+                          .FirstOrDefault();
+
+            if (!string.IsNullOrEmpty(self)) return self;
+
+            return _db.SYS_User.AsNoTracking()
+                      .Where(x => x.OpenId != null && x.OpenId != "" && x.Status == 1)
+                      .OrderBy(x => x.Id)
+                      .Select(x => x.OpenId)
+                      .FirstOrDefault() ?? "";
+        }
+
+        /// <summary>
+        /// 生成小程序绑定码（6 位数字，24 小时有效，用一次就废）。
+        /// 给手机号授权用不了的人兜底：管理员生成后口头/微信告诉工人，工人输码绑定。
+        /// </summary>
+        public bool GenerateBindCode(int userId, out string code, out DateTime expireAt, out string message)
+        {
+            code = "";
+            expireAt = DateTime.MinValue;
+            message = "";
+
+            var user = _db.SYS_User.Find(userId);
+            if (user == null)
+            {
+                message = "用户不存在";
+                return false;
+            }
+
+            if (user.Status != 1)
+            {
+                message = "该账号已停用，不能生成绑定码";
+                return false;
+            }
+
+            // 6 位数字，避开容易看错的 0/1 开头组合；随机池够大，碰不到重复也无所谓
+            var rand = new Random(Guid.NewGuid().GetHashCode());
+            string newCode;
+            int guard = 0;
+            do
+            {
+                newCode = rand.Next(100000, 999999).ToString();
+                guard++;
+            } while (_db.SYS_User.Any(x => x.BindCode == newCode && x.Id != userId) && guard < 20);
+
+            user.BindCode = newCode;
+            user.BindCodeExpire = DateTime.Now.AddHours(24);
+            user.UpdateTime = DateTime.Now;
+            _db.SaveChanges();
+
+            code = newCode;
+            expireAt = user.BindCodeExpire.Value;
+            message = "绑定码已生成，24 小时内有效";
+            return true;
+        }
+
+        /// <summary>
+        /// 启用 / 停用。停用比删除温和：数据全留，报警处理人、登录日志都还能追溯，
+        /// 人也登不进来了。现场人员离职优先用这个。
+        /// </summary>
+        public bool SetUserStatus(int userId, bool enabled, out string message)
+        {
+            message = "";
+
+            var user = _db.SYS_User.Find(userId);
+            if (user == null)
+            {
+                message = "用户不存在";
+                return false;
+            }
+
+            if (!enabled && user.UserName == "admin")
+            {
+                message = "内置管理员账号不能停用";
+                return false;
+            }
+
+            user.Status = enabled ? 1 : 0;
+            _db.SaveChanges();
+
+            message = enabled ? "已启用" : "已停用";
+            return true;
+        }
+
+        /// <summary>
+        /// 解除小程序绑定。只清 OpenId + 删订阅记录，后台账号不动 ——
+        /// 适用于"换了微信号要重新绑"，或者"这人不用手机端了但后台还要用"。
+        /// </summary>
+        public bool UnbindMiniOpenId(int userId, out string message)
+        {
+            message = "";
+
+            var user = _db.SYS_User.Find(userId);
+            if (user == null)
+            {
+                message = "用户不存在";
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(user.OpenId) && string.IsNullOrEmpty(user.BindCode))
+            {
+                message = "该用户本来就没绑定小程序";
+                return false;
+            }
+
+            user.OpenId = null;
+            user.BindCode = null;
+            user.BindCodeExpire = null;
+
+            // 订阅记录一并清掉，否则残留的 openid 还会被推送任务扫到
+            _db.MON_Subscriber.RemoveRange(_db.MON_Subscriber.Where(x => x.UserId == userId).ToList());
+
+            _db.SaveChanges();
+
+            message = "已解除小程序绑定";
             return true;
         }
 
@@ -412,6 +639,36 @@ namespace Wsy.AppService.AppServices
             return true;
         }
 
+        /// <summary>
+        /// 系统概览数据。一条 SQL 查完 6 张表的行数 + 库体积，避免多次往返。
+        ///
+        /// 用 COUNT(*) 而不是 information_schema.TABLE_ROWS：后者对 InnoDB 是采样估算，
+        /// 偏差可能到 50%，现场看到"历史数据 800 条 vs 1500 条"会以为出问题。
+        /// 当前量级毫秒级返回；将来涨到百万级再换成估算值。
+        /// </summary>
+        public SystemOverviewView GetSystemOverview()
+        {
+            const string sql = @"
+                SELECT
+                    (SELECT COUNT(*) FROM MON_Device)              AS DeviceCount,
+                    (SELECT COUNT(*) FROM MON_Alarm)               AS AlarmCount,
+                    (SELECT COUNT(*) FROM MON_DataHistory)         AS HistoryCount,
+                    (SELECT COUNT(*) FROM SYS_User)                AS UserCount,
+                    (SELECT COUNT(*) FROM SYS_OperLog)             AS OperLogCount,
+                    (SELECT COUNT(*) FROM SYS_LoginLog)            AS LoginLogCount,
+                    (SELECT IFNULL(ROUND(SUM(data_length + index_length) / 1048576, 2), 0)
+                       FROM information_schema.tables
+                      WHERE table_schema = DATABASE())             AS DbSizeMB,
+                    (SELECT IFNULL(ROUND((data_length + index_length) / 1048576, 2), 0)
+                       FROM information_schema.tables
+                      WHERE table_schema = DATABASE()
+                        AND table_name = 'MON_DataHistory')        AS HistorySizeMB,
+                    (SELECT VERSION())                             AS MySqlVersion";
+
+            return _db.Database.SqlQuery<SystemOverviewView>(sql).FirstOrDefault()
+                   ?? new SystemOverviewView();
+        }
+
         public List<SYS_LoginLog> GetLoginLogs(string keyword, int top)
         {
             var q = _db.SYS_LoginLog.AsNoTracking().AsQueryable();
@@ -579,154 +836,6 @@ namespace Wsy.AppService.AppServices
             _db.SaveChanges();
             message = "已删除";
             return true;
-        }
-
-        #endregion
-
-        #region 配置体检
-
-        /// <summary>实测每行占用（含索引），历史表 7919 行占 968KB ≈ 125 字节</summary>
-        private const int BytesPerHistoryRow = 125;
-
-        public ConfigHealthView GetConfigHealth()
-        {
-            var health = new ConfigHealthView();
-
-            // 启用设备的上传频率（没设的按 1 秒算，和固件默认一致）
-            var uploads = _db.MON_Device
-                .Where(x => x.Status == 1)
-                .Select(x => x.UploadIntervalSeconds)
-                .ToList();
-
-            health.DeviceCount = uploads.Count;
-            health.NoUploadConfigured = uploads.All(x => !x.HasValue || x.Value <= 0);
-
-            // 取最大上传频率，没设的按 1 秒算（和固件默认一致）
-            int maxUpload = 1;
-            foreach (var u in uploads)
-            {
-                if (u.HasValue && u.Value > maxUpload) maxUpload = u.Value;
-            }
-            health.MaxUploadSeconds = maxUpload;
-
-            health.OnlineThreshold = GetConfigInt("Collect.OnlineThresholdSeconds", 15);
-            health.SaveInterval = GetConfigInt("Collect.SaveIntervalSeconds", 5);
-            health.KeepRawDays = GetConfigInt("Collect.KeepRawDays", 30);
-            health.KeepMinuteDays = GetConfigInt("Collect.KeepMinuteDays", 180);
-            health.HistoryKeepDays = GetConfigInt("Collect.HistoryKeepDays", 730);
-
-            // 每台设备的指标数取实际平均，取不到就用 2
-            int typeCount = 2;
-            if (health.DeviceCount > 0)
-            {
-                int totalTypes = _db.MON_Device_Type.Count();
-                if (totalTypes > 0) typeCount = Math.Max(1, totalTypes / health.DeviceCount);
-            }
-
-            // 实际入库密度：入库间隔和上传频率哪个大就按哪个（上传比入库慢时，每条都会被存）
-            int effRaw = health.SaveInterval > 0
-                ? Math.Max(health.SaveInterval, health.MaxUploadSeconds)
-                : health.MaxUploadSeconds;
-            if (effRaw <= 0) effRaw = 1;
-
-            double perCycle = health.DeviceCount * typeCount;
-            double rawPerDay = 86400.0 / effRaw * perCycle;
-            double minutePerDay = 1440.0 * perCycle;
-            double fiveMinPerDay = 288.0 * perCycle;
-
-            int rawDays = health.KeepRawDays;
-            int minuteDays = Math.Max(0, health.KeepMinuteDays - health.KeepRawDays);
-            int fiveMinDays = Math.Max(0, health.HistoryKeepDays - health.KeepMinuteDays);
-
-            double totalRows = rawPerDay * rawDays + minutePerDay * minuteDays + fiveMinPerDay * fiveMinDays;
-
-            health.RowsPerDay = (long)rawPerDay;
-            health.EstimatedGb = (decimal)Math.Round(totalRows * BytesPerHistoryRow / 1024.0 / 1024.0 / 1024.0, 2);
-
-            // ---------- 冲突检查 ----------
-
-            // 1. 离线阈值必须大于上传频率
-            if (health.OnlineThreshold <= health.MaxUploadSeconds)
-            {
-                health.Errors.Add(new ConfigCheckItem
-                {
-                    Title = "离线判定阈值小于等于上传频率",
-                    Detail = "设备最大上传频率 " + health.MaxUploadSeconds + " 秒，离线阈值只有 " + health.OnlineThreshold
-                           + " 秒。设备刚报完就会被判离线，界面上会一直显示离线。把离线阈值调到至少 "
-                           + (health.MaxUploadSeconds * 3) + " 秒。"
-                });
-            }
-
-            // 2. 入库间隔小于等于上传频率 → 每条都会存，抽稀等于没设
-            //    正确的搭配是「入库间隔 > 上传频率」（设备 1 秒报、系统 5 秒存）
-            if (health.SaveInterval > 0 && health.SaveInterval <= health.MaxUploadSeconds)
-            {
-                health.Warnings.Add(new ConfigCheckItem
-                {
-                    Title = "历史入库间隔不会生效",
-                    Detail = "入库间隔 " + health.SaveInterval + " 秒不小于上传频率 " + health.MaxUploadSeconds
-                           + " 秒，每条数据都会被存下来，这个抽稀配置等于没设。要么把入库间隔改小，要么填 0（明确表示每条都存）。"
-                });
-            }
-
-            // 3. 降采样阈值必须递增
-            if (!(health.KeepRawDays > 0
-                  && health.KeepMinuteDays > health.KeepRawDays
-                  && health.HistoryKeepDays > health.KeepMinuteDays))
-            {
-                health.Errors.Add(new ConfigCheckItem
-                {
-                    Title = "分层保留天数配置不合理",
-                    Detail = "要求「原始粒度天数(" + health.KeepRawDays + ") < 分钟粒度天数(" + health.KeepMinuteDays
-                           + ") < 历史总保留(" + health.HistoryKeepDays + ")」。不满足时降采样会被跳过，数据会一直按原始粒度增长。"
-                });
-            }
-
-            // 4. 容量提醒（Express 版单库上限 10GB）
-            if (health.EstimatedGb >= 9m)
-            {
-                health.Errors.Add(new ConfigCheckItem
-                {
-                    Title = "预计占用接近或超过 10GB",
-                    Detail = "按当前配置，历史表约 " + health.EstimatedGb + " GB。SQL Server Express 单库上限 10GB，"
-                           + "会被写满。要么缩短保留天数、要么加大入库间隔，或者升级到 Standard 版。"
-                });
-            }
-            else if (health.EstimatedGb >= 7m)
-            {
-                health.Warnings.Add(new ConfigCheckItem
-                {
-                    Title = "预计占用偏高",
-                    Detail = "历史表约 " + health.EstimatedGb + " GB，已用掉 Express 10GB 上限的 "
-                           + (int)(health.EstimatedGb / 10m * 100) + "%。留点余量更稳。"
-                });
-            }
-
-            // 5. 上传频率没配
-            if (health.NoUploadConfigured && health.DeviceCount > 0)
-            {
-                health.Warnings.Add(new ConfigCheckItem
-                {
-                    Title = "还没有设备设置上传频率",
-                    Detail = "当前按设备默认（1 秒一报）估算。要省流量或降数据量，可到「设备管理」给设备设上传频率。"
-                });
-            }
-
-            return health;
-        }
-
-        private int GetConfigInt(string key, int fallback)
-        {
-            try
-            {
-                string raw = GetConfig(key, "");
-                if (int.TryParse(raw, out int v) && v >= 0) return v;
-            }
-            catch
-            {
-                // 读不到就用兜底值
-            }
-            return fallback;
         }
 
         #endregion

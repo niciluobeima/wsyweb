@@ -1,0 +1,176 @@
+﻿@{
+    ViewBag.Title = "小程序配置";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    bool canEdit = Can("miniprogram:edit");
+}
+
+<div class="wsy-card mb-3">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-phone"></i>小程序配置</h3>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-secondary" id="btnTest">
+                <i class="bi bi-plug me-1"></i>连通性检测
+            </button>
+        </div>
+    </div>
+    <div class="wsy-card-body">
+        <div style="font-size:12.5px;color:var(--wsy-text-soft);background:var(--wsy-soft-bg);
+                    border:1px solid var(--wsy-border);border-radius:8px;padding:10px 12px;margin-bottom:14px;">
+            <strong>从哪里拿：</strong>微信公众平台 → 开发管理 → 开发设置（AppId / AppSecret）；
+            订阅消息 → 我的模板（模板 Id）。
+            <br />
+            <span style="color:var(--wsy-muted);">
+                开发阶段不用填服务器域名，开发者工具勾「不校验合法域名」+ Api 用局域网 IP 即可。
+                AppSecret 保存后只显示前后各 4 位，不提供查看明文。
+            </span>
+            <br />
+            <span style="color:var(--wsy-warn);">
+                <strong>选模板时注意</strong>：本系统按 <code>thing1</code>（标题）、<code>thing2</code>（内容）、
+                <code>time3</code>（时间）三个字段填充。公众平台选订阅消息模板时，
+                必须保证模板里有<strong>两个 thing 类字段 + 一个 time 类字段</strong>，顺序也要对上，
+                否则微信会返回 47003 参数错误。换模板要同步改
+                <code>Wsy.Api/Services/WeChatService.cs</code> 里的字段名。
+            </span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:13px;">AppId</label>
+                <input type="text" class="form-control form-control-sm" id="appId" placeholder="wx 开头的一串字符" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:13px;">
+                    AppSecret
+                    <span id="secretState" style="font-size:11.5px;color:var(--wsy-muted);font-weight:400;margin-left:6px;"></span>
+                </label>
+                <input type="text" class="form-control form-control-sm" id="appSecret"
+                       placeholder="留空表示不修改" autocomplete="off" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:13px;">报警通知订阅模板 Id</label>
+                <input type="text" class="form-control form-control-sm" id="templateId" placeholder="订阅消息里的模板 Id" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:13px;">点击通知跳转的页面</label>
+                <input type="text" class="form-control form-control-sm" id="alarmPage" placeholder="pages/alarm/detail" />
+            </div>
+        </div>
+
+        @if (canEdit)
+        {
+            <div style="margin-top:14px;">
+                <button class="btn btn-sm btn-primary" id="btnSave">
+                    <i class="bi bi-check2 me-1"></i>保存配置
+                </button>
+            </div>
+        }
+
+        <div id="testResult" style="display:none;margin-top:14px;"></div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            var canEdit = @(canEdit ? "true" : "false");
+
+            // ---------- 配置 ----------
+            function loadConfig() {
+                wsy.get('/MiniProgram/Config').then(function (res) {
+                    if (res.code !== 0) { wsy.error(res.message); return; }
+
+                    var d = res.data;
+                    document.getElementById('appId').value = d.appId || '';
+                    document.getElementById('templateId').value = d.templateId || '';
+                    document.getElementById('alarmPage').value = d.alarmPage || '';
+
+                    var secretInput = document.getElementById('appSecret');
+                    var state = document.getElementById('secretState');
+
+                    if (d.hasAppSecret) {
+                        secretInput.value = d.appSecretMasked;
+                        secretInput.setAttribute('data-masked', '1');
+                        state.textContent = '已配置（改动请直接覆盖）';
+                        state.style.color = 'var(--wsy-success)';
+                    } else {
+                        secretInput.value = '';
+                        secretInput.removeAttribute('data-masked');
+                        state.textContent = '未配置';
+                        state.style.color = 'var(--wsy-danger)';
+                    }
+
+                });
+            }
+
+            // 聚焦时清空脱敏值，避免用户在上面直接编辑出一串 •
+            var secretEl = document.getElementById('appSecret');
+            secretEl.addEventListener('focus', function () {
+                if (this.getAttribute('data-masked') === '1') {
+                    this.value = '';
+                    this.removeAttribute('data-masked');
+                }
+            });
+
+            var btnSave = document.getElementById('btnSave');
+            if (btnSave) {
+                btnSave.addEventListener('click', function () {
+                    var btn = this;
+                    btn.disabled = true;
+
+                    wsy.post('/MiniProgram/Save', {
+                        appId: document.getElementById('appId').value.trim(),
+                        appSecret: secretEl.value.trim(),
+                        templateId: document.getElementById('templateId').value.trim(),
+                        alarmPage: document.getElementById('alarmPage').value.trim()
+                    }).then(function (res) {
+                        btn.disabled = false;
+                        if (res.code === 0) { wsy.ok(res.message); loadConfig(); }
+                        else { wsy.error(res.message); }
+                    }).catch(function () { btn.disabled = false; });
+                });
+            }
+
+            // ---------- 连通性检测 ----------
+            document.getElementById('btnTest').addEventListener('click', function () {
+                var btn = this;
+                btn.disabled = true;
+
+                var box = document.getElementById('testResult');
+                box.style.display = 'block';
+                box.innerHTML = '<div style="color:var(--wsy-muted);font-size:13px;">检测中，最多等 10 秒…</div>';
+
+                wsy.get('/MiniProgram/TestWeChat').then(function (res) {
+                    btn.disabled = false;
+
+                    if (res.code !== 0) {
+                        box.innerHTML = '<div style="color:var(--wsy-danger);font-size:13px;">' + wsy.escape(res.message) + '</div>';
+                        return;
+                    }
+
+                    var steps = res.data.steps || [];
+                    var html = '<div style="font-size:13px;">';
+                    steps.forEach(function (s) {
+                        var icon = s.ok ? '✓' : '✕';
+                        var color = s.ok ? 'var(--wsy-success)' : 'var(--wsy-danger)';
+                        html += '<div style="padding:3px 0;">'
+                             + '<span style="color:' + color + ';font-weight:700;margin-right:6px;">' + icon + '</span>'
+                             + '<strong>' + wsy.escape(s.name || '') + '</strong>'
+                             + '<span style="color:var(--wsy-text-soft);margin-left:8px;">' + wsy.escape(s.message || '') + '</span>'
+                             + '</div>';
+                    });
+                    if (!res.data.hasOpenId) {
+                        html += '<div style="margin-top:6px;color:var(--wsy-muted);font-size:12px;">'
+                             + '提示：当前账号没有绑定小程序 OpenId，涉及"发给谁"的步骤会跳过。</div>';
+                    }
+                    html += '</div>';
+                    box.innerHTML = html;
+                }).catch(function () {
+                    btn.disabled = false;
+                    box.innerHTML = '<div style="color:var(--wsy-danger);font-size:13px;">检测请求失败</div>';
+                });
+            });
+
+            loadConfig();
+        })();
+    </script>
+}

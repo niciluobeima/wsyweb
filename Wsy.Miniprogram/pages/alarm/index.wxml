@@ -1,15 +1,15 @@
 <view class="page">
 
-  <!-- 筛选 -->
-  <view class="filter-bar">
+  <!-- 状态分段 -->
+  <view class="segment">
     <view wx:for="{{tabs}}" wx:key="value" wx:for-item="tab"
-          class="filter-item {{status === tab.value ? 'active' : ''}}"
+          class="segment-item {{status === tab.value ? 'active' : ''}}"
           bindtap="onSwitchTab" data-value="{{tab.value}}">
       {{tab.label}}
     </view>
   </view>
 
-  <!-- 加载中：骨架屏 -->
+  <!-- 骨架屏 -->
   <block wx:if="{{loading && list.length === 0}}">
     <view class="skeleton-card" wx:for="{{3}}" wx:key="*this">
       <view class="skeleton skeleton-line w60"></view>
@@ -19,15 +19,17 @@
   </block>
 
   <view class="empty" wx:elif="{{list.length === 0}}">
-    <view class="empty-icon">—</view>
-    <view class="empty-title">没有报警记录</view>
-    <view class="empty-tip">设备运行正常</view>
+    <view class="empty-icon">✓</view>
+    <view class="empty-title">{{status === '0' ? '没有待处理的报警' : '没有报警记录'}}</view>
+    <view class="empty-tip">{{status === '0' ? '设备运行正常' : '换个状态看看'}}</view>
   </view>
 
   <block wx:else>
 
-    <view class="alarm-item {{item.status === 0 ? 'unhandled' : 'handled'}}"
-          wx:for="{{list}}" wx:key="id" wx:for-item="item">
+    <view class="alarm-item {{item.status === 0 ? 'unhandled' : (item.status === 1 ? 'handled' : 'ignored')}}"
+          wx:for="{{list}}" wx:key="id" wx:for-item="item"
+          bindtap="onOpenDetail" data-id="{{item.id}}">
+
       <view class="alarm-top">
         <view class="alarm-device">{{item.deviceName}}</view>
         <view class="tag {{item.levelClass}}">{{item.levelText}}</view>
@@ -43,15 +45,13 @@
         <view class="tag {{item.statusClass}}">{{item.statusText}}</view>
       </view>
 
-      <!-- 未处理才显示操作按钮 -->
-      <view class="alarm-actions" wx:if="{{item.status === 0}}" style="margin-top:20rpx;justify-content:flex-end;">
-        <view class="btn-mini ghost" bindtap="onHandle" data-id="{{item.id}}" data-status="2">忽略</view>
-        <view class="btn-mini primary" bindtap="onHandle" data-id="{{item.id}}" data-status="1">标记已处理</view>
+      <view class="alarm-actions" wx:if="{{item.status === 0}}" style="justify-content:flex-end;">
+        <view class="btn-mini ghost" catchtap="onHandle" data-id="{{item.id}}" data-status="2">忽略</view>
+        <view class="btn-mini primary" catchtap="onHandle" data-id="{{item.id}}" data-status="1">标记已处理</view>
       </view>
 
-      <!-- 已处理显示处理人 -->
       <view wx:if="{{item.status !== 0 && item.handleUserName}}"
-            style="margin-top:14rpx;font-size:22rpx;color:#94a3b8;">
+            style="margin-top:12rpx;font-size:22rpx;color:#94a3b8;">
         由 {{item.handleUserName}} 处理
         <text wx:if="{{item.handleRemark}}">：{{item.handleRemark}}</text>
       </view>

@@ -61,6 +61,18 @@ namespace Wsy.Common.DtoModel
         public DateTime? BeginTime { get; set; }
 
         public DateTime? EndTime { get; set; }
+
+        /// <summary>
+        /// 聚合粒度：空或 raw = 原始明细；hour = 按小时求均值/极值；day = 按天。
+        /// 看日报月报用 hour/day，查某一时刻具体值用 raw。
+        /// </summary>
+        public string GroupBy { get; set; }
+
+        /// <summary>是否按小时/天聚合（导出和页面表头都要据此切换）</summary>
+        public bool IsAggregated
+        {
+            get { return GroupBy == "hour" || GroupBy == "day"; }
+        }
     }
 
     /// <summary>报警查询条件。</summary>
@@ -77,6 +89,24 @@ namespace Wsy.Common.DtoModel
 
         public DateTime? BeginTime { get; set; }
 
+        public DateTime? EndTime { get; set; }
+    }
+
+    /// <summary>达标率查询条件。</summary>
+    public class ComplianceQuery
+    {
+        public int DeviceId { get; set; }
+
+        /// <summary>为空表示该设备全部指标</summary>
+        public int? MonTypeId { get; set; }
+
+        /// <summary>1 日 / 2 月 / 3 年，默认按日</summary>
+        public int PeriodType { get; set; }
+
+        /// <summary>起始日期（含），不传默认最近 30 天</summary>
+        public DateTime? BeginTime { get; set; }
+
+        /// <summary>结束日期（含），不传默认今天</summary>
         public DateTime? EndTime { get; set; }
     }
 }

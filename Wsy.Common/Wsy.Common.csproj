@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -9,10 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="Newtonsoft.Json">
-      <HintPath>..\packages\Newtonsoft.Json.12.0.2\lib\net45\Newtonsoft.Json.dll</HintPath>
-      <Private>True</Private>
-    </Reference>
+    <!-- 这里刻意不引用 Newtonsoft：本库没有用到它。
+         之前引用 12.0.2 会把 12.0.0.0 的 dll 复制进每个依赖本库的项目 bin，
+         而 Wsy.Api / Wsy.Job / Wsy.Web 都用 13.0.3，
+         运行时按 13 请求却找到 12，报 0x80131040「清单定义与程序集引用不匹配」。 -->
     <Reference Include="System.Configuration" />
     <Reference Include="System.Web" />
   </ItemGroup>

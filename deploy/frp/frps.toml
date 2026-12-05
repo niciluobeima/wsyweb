@@ -1,0 +1,27 @@
+# ============================================================
+# frps —— 跑在【云服务器】上的服务端
+# 作用：给厂内服务器开一条隧道，把公网 443 转发到厂内 IIS
+# 位置：C:\frp\frps.toml（Linux 放 /etc/frp/frps.toml）
+# ============================================================
+
+# 厂内 frpc 连过来的端口（不要用默认 7000，减少被扫描）
+bindPort = 7001
+
+# 认证：厂内 frpc 必须带同样的 token，否则连不上。
+# ⚠️ 与 frpc.toml 里的 auth.token 必须完全一致
+auth.method = "token"
+auth.token = "FRsBwziqQWC8i49loH8R6YwjE2fToMo1ct1aLrOo"
+
+# 只允许客户端申请 443 这一个远程端口，防止隧道被拿去做别的转发
+allowPorts = [{ start = 443, end = 443 }]
+
+# 管理面板：只能本机访问，用来确认隧道在线
+webServer.addr = "127.0.0.1"
+webServer.port = 7500
+webServer.user = "admin"
+webServer.password = "RGTMhzFNzoNBEsrj"
+
+# 日志
+log.to = "C:/frp/frps.log"
+log.level = "info"
+log.maxDays = 7

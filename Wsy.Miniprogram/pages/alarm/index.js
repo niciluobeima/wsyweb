@@ -4,11 +4,13 @@ const fmt = require('../../utils/format');
 Page({
   data: {
     loading: true,
-    status: '',          // '' 全部 / 0 未处理 / 1 已处理
+    status: '0',          // '0' 未处理（默认，先看待办）/ '1' 已处理 / '2' 已忽略 / '3' 已恢复（系统自动）/ '' 全部
     tabs: [
-      { label: '全部', value: '' },
-      { label: '未处理', value: '0' },
-      { label: '已处理', value: '1' }
+      { label: '待处理', value: '0' },
+      { label: '已处理', value: '1' },
+      { label: '已恢复', value: '3' },
+      { label: '已忽略', value: '2' },
+      { label: '全部', value: '' }
     ],
     list: [],
     pageIndex: 1,
@@ -83,6 +85,13 @@ Page({
         this.setData({ loading: false });
         wx.showToast({ title: err.message || '加载失败', icon: 'none' });
       });
+  },
+
+  /** 点卡片进详情（按钮用 catchtap，不会冒泡到这里） */
+  onOpenDetail(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/alarm/detail?id=' + id });
   },
 
   /** 处理报警：status 1=已处理 2=忽略 */

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Web.Mvc;
 using Wsy.Domain.Entitys.Monitor;
@@ -16,12 +16,6 @@ namespace Wsy.Web.Controllers
         {
             ViewBag.Data = MonitorService.GetMonTypes(false);
             return View();
-        }
-
-        [HttpGet]
-        public ActionResult List()
-        {
-            return Ok(MonitorService.GetMonTypes(false));
         }
 
         [HttpGet]
@@ -68,67 +62,6 @@ namespace Wsy.Web.Controllers
             {
                 WriteLog("监测类型", "删除", type.TypeCode + " / " + type.TypeName);
             }
-
-            return Result(success, message);
-        }
-    }
-
-    /// <summary>
-    /// 区域管理。设备按区域归类，便于筛选和小程序分组。
-    /// </summary>
-    public class AreaController : BaseController
-    {
-        public ActionResult Index()
-        {
-            ViewBag.Data = MonitorService.GetAreas(false);
-            return View();
-        }
-
-        [HttpGet]
-        public ActionResult List()
-        {
-            return Ok(MonitorService.GetAreas(false));
-        }
-
-        [HttpGet]
-        public ActionResult Get(int id)
-        {
-            var area = MonitorService.GetAreas(false).FirstOrDefault(x => x.Id == id);
-            if (area == null) return Fail("区域不存在");
-            return Ok(area);
-        }
-
-        [HttpPost]
-        [PermissionFilter("area:edit")]
-        public ActionResult Save(MON_Area area)
-        {
-            if (area == null) return Fail("参数不正确");
-
-            bool isNew = area.Id == 0;
-            if (!HasPermission(isNew ? "area:add" : "area:edit"))
-            {
-                return Fail("没有" + (isNew ? "新增" : "编辑") + "区域的权限");
-            }
-
-            string message;
-            bool success = MonitorService.SaveArea(area, out message);
-
-            if (success)
-            {
-                WriteLog("区域管理", isNew ? "新增" : "编辑", area.AreaName);
-            }
-
-            return Result(success, message, new { id = area.Id });
-        }
-
-        [HttpPost]
-        [PermissionFilter("area:delete")]
-        public ActionResult Delete(int id)
-        {
-            string message;
-            bool success = MonitorService.DeleteArea(id, out message);
-
-            if (success) WriteLog("区域管理", "删除", "区域 Id=" + id);
 
             return Result(success, message);
         }

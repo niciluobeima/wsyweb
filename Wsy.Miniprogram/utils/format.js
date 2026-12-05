@@ -58,12 +58,14 @@ function levelClass(level) {
 function statusText(status) {
   if (status === 1) return '已处理';
   if (status === 2) return '已忽略';
+  if (status === 3) return '已恢复';
   return '未处理';
 }
 
 function statusClass(status) {
   if (status === 1) return 'tag-green';
   if (status === 2) return 'tag-gray';
+  if (status === 3) return 'tag-blue';
   return 'tag-red';
 }
 

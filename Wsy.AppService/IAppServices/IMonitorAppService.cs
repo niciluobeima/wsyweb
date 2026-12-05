@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Wsy.Common.DtoModel;
 using Wsy.Common.Result;
@@ -24,6 +24,18 @@ namespace Wsy.AppService.IAppServices
         #region 区域
 
         List<MON_Area> GetAreas(bool onlyEnabled = false);
+
+        /// <summary>
+        /// 取各任务的心跳（后台首页「系统状态」用）。
+        /// 表里没有对应 EF 实体，走原生 SQL 查。
+        /// </summary>
+        List<TaskHeartbeatView> GetHeartbeats();
+
+        /// <summary>小程序订阅用户列表（可按账号/姓名/手机号搜）。</summary>
+        List<SubscriberView> GetSubscribers(string keyword);
+
+        /// <summary>解除某个用户的订阅（删 MON_Subscriber 行）。</summary>
+        bool DeleteSubscriber(int id, out string message);
 
         bool SaveArea(MON_Area area, out string message);
 
@@ -66,6 +78,26 @@ namespace Wsy.AppService.IAppServices
 
         bool DeleteDevice(int id, out string message);
 
+        /// <summary>
+        /// 批量改阈值：给勾选的多台设备一次性设置同一个指标的上下限/补偿/报警开关。
+        /// 只更新「该设备已启用该指标」的行，未启用的跳过并在结果里返回设备编号。
+        /// 传 null 的字段表示不改。
+        /// </summary>
+        BatchThresholdResult BatchSetThreshold(BatchThresholdInput input);
+
+        /// <summary>
+        /// 导出用：设备与指标配置的平铺行（一行一个「设备+指标」）。
+        /// 没有配指标的设备也会给出一行（指标列为空），方便看出漏配。
+        /// 条件与设备列表的筛选一致，不分页。
+        /// </summary>
+        List<DeviceConfigRow> GetDeviceConfigRows(DeviceQuery query);
+
+        /// <summary>
+        /// 导入设备与指标配置。先全量校验，任何一行不合法就整体不写库。
+        /// 设备按编号匹配：已有则更新（留空的字段不动），没有则新建（必须给设备名称和型号名称）。
+        /// </summary>
+        ImportDeviceResult ImportDeviceConfig(List<DeviceConfigRow> rows);
+
         #endregion
 
         #region 实时数据
@@ -75,6 +107,29 @@ namespace Wsy.AppService.IAppServices
         DeviceRealtimeView GetRealtimeDetail(int deviceId);
 
         OverviewStatView GetOverviewStat();
+
+        /// <summary>推送日志：最近 N 条推送记录（联表带出报警与设备名）。</summary>
+        List<PushLogView> GetPushLogs(int? status, DateTime begin, int take);
+
+        /// <summary>系统里是否有账号绑过微信。</summary>
+        bool HasMiniBoundUser();
+
+        /// <summary>在线记录：某台设备在指定区间内的在线率、掉线次数、明细。</summary>
+        OnlineRecordView GetOnlineRecord(int deviceId, DateTime begin, DateTime end);
+
+        /// <summary>在线记录总览：所有设备一台一行，按在线率从差到好排序。</summary>
+        List<DeviceOnlineSummaryView> GetOnlineSummary(DateTime begin, DateTime end, string orderBy);
+
+        /// <summary>
+        /// 往设备的「信箱」里塞一条指令，设备下次上报时取走执行。
+        /// 目前用于临时改掉设备屏幕上的显示值（服务器没有直连设备的下行通道）。
+        /// </summary>
+        bool CreateDeviceCommand(int deviceId, string commandType, string payload, int ttlSeconds,
+            string reason, int? operatorId, string operatorName,
+            out string message, out long commandId);
+
+        /// <summary>指令记录，按时间倒序。</summary>
+        List<MON_DeviceCommand> GetDeviceCommands(int? deviceId, int take);
 
         #endregion
     }

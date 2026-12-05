@@ -1,18 +1,27 @@
 <view class="page">
 
   <!-- 搜索 -->
-  <view style="display:flex;gap:16rpx;margin-bottom:24rpx;">
-    <input class="form-input" style="flex:1;"
+  <view class="search-bar">
+    <text class="search-icon">⌕</text>
+    <input class="search-input"
            placeholder="搜索设备名称或编号"
+           placeholder-class="search-placeholder"
            value="{{keyword}}"
            confirm-type="search"
            bindinput="onKeywordInput"
            bindconfirm="onSearch" />
-    <view class="btn-primary" style="padding:0 32rpx;display:flex;align-items:center;font-size:28rpx;"
-          bindtap="onSearch">搜索</view>
+    <text wx:if="{{keyword}}" style="font-size:24rpx;color:#94a3b8;" bindtap="onClear">清空</text>
   </view>
 
-  <!-- 加载中：骨架屏 -->
+  <!-- 状态筛选 -->
+  <view class="segment">
+    <view class="segment-item {{filter === 'all' ? 'active' : ''}}" data-key="all" bindtap="onFilter">全部</view>
+    <view class="segment-item {{filter === 'online' ? 'active' : ''}}" data-key="online" bindtap="onFilter">在线</view>
+    <view class="segment-item {{filter === 'offline' ? 'active' : ''}}" data-key="offline" bindtap="onFilter">离线</view>
+    <view class="segment-item {{filter === 'alarm' ? 'active' : ''}}" data-key="alarm" bindtap="onFilter">报警</view>
+  </view>
+
+  <!-- 骨架屏 -->
   <block wx:if="{{loading}}">
     <view class="skeleton-card" wx:for="{{3}}" wx:key="*this">
       <view class="skeleton skeleton-line w60"></view>
@@ -24,46 +33,57 @@
   </block>
 
   <view class="empty" wx:elif="{{list.length === 0}}">
-    <view class="empty-icon">?</view>
-    <view class="empty-title">没有找到设备</view>
-    <view class="empty-tip">换个关键字试试，或到后台添加设备</view>
+    <view class="empty-icon">—</view>
+    <view class="empty-title">没有符合条件的设备</view>
+    <view class="empty-tip">{{filter === 'all' ? '换个关键字试试' : '切换上面的筛选看看'}}</view>
   </view>
 
   <block wx:else>
-    <view style="font-size:24rpx;color:#94a3b8;margin:0 8rpx 16rpx;">共 {{total}} 台设备</view>
+    <view style="font-size:23rpx;color:#94a3b8;margin:0 8rpx 14rpx;">共 {{total}} 台</view>
 
     <view wx:for="{{list}}" wx:key="id" wx:for-item="device"
-          class="device-card {{device.alarmCount > 0 ? 'is-alarm' : ''}}"
+          class="device-card {{device.alarmCount > 0 ? 'is-alarm' : ''}} {{device.onlineStatus !== 1 ? 'is-offline' : ''}}"
           bindtap="goDetail" data-id="{{device.id}}">
 
       <view class="device-top">
-        <view>
+        <view style="min-width:0;">
           <view class="device-name">
             <view class="dot {{device.onlineStatus === 1 ? 'online' : 'offline'}}"></view>
-            {{device.deviceName}}
+            <text style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{device.deviceName}}</text>
           </view>
           <view class="device-sub">
-            {{device.deviceNo}} · {{device.areaName || '未分区'}} · {{device.deviceTypeName}}
+            {{device.areaName || '未分区'}} · {{device.deviceNo}} · {{device.deviceTypeName}}
           </view>
         </view>
 
-        <view class="tag tag-red" wx:if="{{device.alarmCount > 0}}">报警 {{device.alarmCount}}</view>
-        <view class="tag tag-gray" wx:elif="{{device.onlineStatus !== 1}}">离线</view>
-        <view class="tag tag-green" wx:else>在线</view>
+        <view style="display:flex;align-items:center;gap:10rpx;flex-shrink:0;">
+          <view class="tag tag-red" wx:if="{{device.alarmCount > 0}}">报警 {{device.alarmCount}}</view>
+          <view class="tag tag-green" wx:elif="{{device.onlineStatus === 1}}">在线</view>
+          <view class="tag tag-gray" wx:else>离线</view>
+        </view>
       </view>
 
       <view class="metrics">
-        <view wx:for="{{device.items}}" wx:key="index" wx:for-item="item"
+        <view wx:for="{{device.items}}" wx:key="typeName" wx:for-item="item"
               class="metric {{item.isAlarm ? 'is-alarm' : ''}}">
           <view class="metric-name">{{item.typeName}}</view>
           <view class="metric-value">
             {{item.valueText}}<text class="metric-unit">{{item.unit}}</text>
           </view>
+
+          <block wx:if="{{item.hasRange}}">
+            <view class="gauge">
+              <view class="gauge-fill {{item.isAlarm ? 'alarm' : ''}}" style="width:{{item.pct}}%;"></view>
+              <view class="gauge-pin {{item.isAlarm ? 'alarm' : ''}}" style="left:{{item.pct}}%;"></view>
+            </view>
+            <view class="metric-range">{{item.minText}} ~ {{item.maxText}}</view>
+          </block>
+          <view wx:else class="metric-range">无阈值</view>
         </view>
       </view>
 
-      <view style="font-size:22rpx;color:#cbd5e1;margin-top:16rpx;text-align:right;">
-        更新于 {{device.lastText}}
+      <view style="font-size:21rpx;color:#c3ccd8;margin-top:14rpx;text-align:right;">
+        {{device.onlineStatus === 1 ? '更新于 ' + device.lastText : '最后上报 ' + device.lastText}}
       </view>
     </view>
   </block>

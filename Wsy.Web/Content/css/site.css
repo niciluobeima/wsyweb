@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    环境监测系统 · 后台样式
    在 Bootstrap 5 之上做一层轻量定制，保持工业监测场景的
    信息密度：数据要一眼看清，报警要一眼看见。
@@ -14,11 +14,75 @@
     --wsy-sidebar-hover: #334155;
     --wsy-sidebar-active: #2563eb;
     --wsy-text: #1f2937;
+    --wsy-text-soft: #475569;    /* 正文软色：表格里的次要信息 */
+    --wsy-text-dim: #94a3b8;     /* 最弱色：占位、单位、时间戳 */
     --wsy-muted: #6b7280;
     --wsy-border: #e5e7eb;
     --wsy-bg: #f4f6f9;
     --wsy-sidebar-width: 216px;
     --wsy-header-height: 56px;
+
+    /* 主题色板：深浅两套只需覆盖下面这些，组件样式全部引用变量 */
+    --wsy-card-bg: #ffffff;
+    --wsy-header-bg: rgba(255, 255, 255, 0.94);
+    --wsy-input-bg: #ffffff;
+    --wsy-table-head-bg: #f8fafc;
+    --wsy-hover-bg: #f1f5f9;
+    --wsy-soft-bg: #f8fafc;
+    --wsy-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    --wsy-shadow-lg: 0 8px 24px rgba(16, 24, 40, 0.08);
+
+    /* 状态色底：标签、统计图标、提示条共用 */
+    --wsy-tint-blue: #eff6ff;
+    --wsy-tint-green: #f0fdf4;
+    --wsy-tint-red: #fef2f2;
+    --wsy-tint-amber: #fffbeb;
+    --wsy-tint-gray: #f1f5f9;
+}
+
+/*
+ * 深色主题：只覆盖变量，不动任何组件规则。
+ * 由顶栏的月亮按钮切换（site.js），选择记在 localStorage，刷新后保持。
+ *
+ * 为什么能在不改组件的前提下生效：所有卡片/输入框/表格的颜色都引用
+ * --wsy-card-bg / --wsy-input-bg / --wsy-table-head-bg 这些变量。
+ */
+html[data-theme="dark"] {
+    /* 配色参照若依：中性灰黑，不用蓝调。
+       蓝调（原 #0b1220）长时间盯屏偏冷，而且和浅色模式的蓝主色叠在一起发闷。 */
+    --wsy-primary: #409eff;
+    --wsy-primary-dark: #337ecc;
+    --wsy-danger: #f56c6c;
+    --wsy-success: #67c23a;
+    --wsy-warn: #e6a23c;
+
+    /* 侧边栏在深色下再压暗一档，和内容区拉开层次 */
+    --wsy-sidebar-bg: #141414;
+    --wsy-sidebar-hover: #262626;
+    --wsy-sidebar-active: #409eff;
+
+    --wsy-text: #e5e5e5;
+    --wsy-text-soft: #d2d2d2;
+    --wsy-text-dim: #9a9a9a;
+    --wsy-muted: #b5b5b5;
+    --wsy-border: #303030;
+    --wsy-bg: #141414;
+
+    --wsy-card-bg: #1e1e1e;
+    --wsy-header-bg: rgba(20, 20, 20, 0.94);
+    --wsy-input-bg: #141414;
+    --wsy-table-head-bg: #1a1a1a;
+    --wsy-hover-bg: #262626;
+    --wsy-soft-bg: #1a1a1a;
+    --wsy-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --wsy-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+    /* 深色下状态底改成半透明，避免亮块刺眼 */
+    --wsy-tint-blue: rgba(64, 158, 255, 0.16);
+    --wsy-tint-green: rgba(103, 194, 58, 0.14);
+    --wsy-tint-red: rgba(245, 108, 108, 0.16);
+    --wsy-tint-amber: rgba(230, 162, 60, 0.16);
+    --wsy-tint-gray: rgba(163, 163, 163, 0.14);
 }
 
 * {
@@ -105,19 +169,38 @@ body {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 9px 18px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 14px 9px 12px;
     color: #cbd5e1;
     text-decoration: none;
     font-size: 13.5px;
+    line-height: 20px;
     border-left: 3px solid transparent;
     transition: background .15s, color .15s;
     white-space: nowrap;
 }
 
-.wsy-nav-item i {
-    font-size: 16px;
+/* 图标定宽 + 居中。
+   不定宽的话文字左边缘会跟着图标字形宽度跑（首页概览/实时数据/历史数据三行的
+   文字起点对不齐，就是 bi-speedometer2 / bi-broadcast / bi-graph-up 宽度不同造成的）。
+   必须写 flex:0 0 18px —— 只写 width 时 flex 项默认 min-width:auto，宽字形照样撑开。 */
+.wsy-nav-item > i:first-child {
+    flex: 0 0 18px;
     width: 18px;
-    text-align: center;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.wsy-nav-item > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .wsy-nav-item:hover {
@@ -132,36 +215,78 @@ body {
     font-weight: 500;
 }
 
+/* ---------------- 导航分类（可展开/收起） ---------------- */
+
+/* 分类标题行：比子项更实一点，让人一眼看出这是分组而不是页面 */
+.wsy-nav-item.group-head {
+    font-weight: 600;
+    color: #e2e8f0;
+    letter-spacing: .2px;
+}
+
+.wsy-nav-item.group-head:hover {
+    color: #fff;
+}
+
+/* 分类标题用 <button> 渲染（无对应页面时），把浏览器默认样式清掉 */
+.wsy-nav-toggle {
+    background: none;
+    border: 0;
+    border-left: 3px solid transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* 右侧展开箭头：展开时转 90 度 */
+.wsy-nav-arrow {
+    flex: 0 0 14px;
+    width: 14px;
+    font-size: 11px;
+    color: var(--wsy-muted);
+    transition: transform .18s ease, color .18s ease;
+}
+
+.wsy-nav-group.open > .wsy-nav-item .wsy-nav-arrow {
+    transform: rotate(90deg);
+    color: var(--wsy-muted);
+}
+
+/* 子菜单容器：收起时高度为 0。
+   用 max-height 而不是 display:none，是为了有展开动画；
+   分类下最多 9 个子项（约 9×38=342px），900px 的上限足够。 */
+.wsy-nav-sub {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height .22s ease;
+}
+
+.wsy-nav-group.open > .wsy-nav-sub {
+    max-height: 900px;
+}
+
+/* 子项：图标起点比父项右移一档（12+34=46 vs 12），文字整体跟着缩进 */
 .wsy-nav-item.sub {
-    padding-left: 46px;
+    padding-left: 34px;
     font-size: 13px;
+    color: #a8b6c8;
+}
+
+.wsy-nav-item.sub > i:first-child {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    font-size: 14px;
 }
 
 .wsy-nav-group {
-    margin-top: 4px;
-}
-
-.wsy-nav-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 18px 6px;
-    font-size: 12px;
-    color: #7c8ba1;
-    letter-spacing: .4px;
-    white-space: nowrap;
-}
-
-.wsy-nav-title i {
-    font-size: 15px;
-    width: 18px;
-    text-align: center;
+    margin-top: 2px;
 }
 
 .wsy-sidebar-footer {
     padding: 10px 18px;
     font-size: 11px;
-    color: #64748b;
+    color: var(--wsy-muted);
     border-top: 1px solid rgba(255,255,255,.07);
     flex: 0 0 auto;
 }
@@ -181,7 +306,7 @@ body {
 
 .wsy-header {
     height: var(--wsy-header-height);
-    background: #fff;
+    background: var(--wsy-card-bg);
     border-bottom: 1px solid var(--wsy-border);
     display: flex;
     align-items: center;
@@ -224,7 +349,7 @@ body {
 }
 
 .wsy-icon-btn:hover {
-    background: #f1f5f9;
+    background: var(--wsy-hover-bg);
     color: var(--wsy-primary);
 }
 
@@ -258,7 +383,7 @@ body {
 }
 
 .wsy-user-btn:hover {
-    background: #f1f5f9;
+    background: var(--wsy-hover-bg);
 }
 
 .wsy-user-btn i:first-child {
@@ -282,6 +407,23 @@ body {
     min-height: 0;
 }
 
+/* ==================== 在线记录：设备总览 ==================== */
+
+/* 总览表固定高度、内部滚动，表头要吸顶。
+   注意：全局的 .wsy-table thead th 吸顶规则挂在 body.page-fixed-list 下，
+   而在线记录页是整页自然滚动（不在 page-fixed-list 里），所以要单独给一份。 */
+.online-summary-body thead th {
+    position: sticky;
+    top: 0;
+    background: var(--wsy-card-bg);
+    z-index: 2;
+    box-shadow: inset 0 -1px 0 var(--wsy-border);
+}
+
+.online-summary-body tbody tr:hover {
+    background: var(--wsy-soft-bg);
+}
+
 /* 侧边栏收起态 */
 body.sidebar-collapsed .wsy-sidebar {
     width: 64px;
@@ -290,23 +432,211 @@ body.sidebar-collapsed .wsy-sidebar {
 
 body.sidebar-collapsed .wsy-sidebar .wsy-logo span,
 body.sidebar-collapsed .wsy-nav-item span,
-body.sidebar-collapsed .wsy-nav-title span,
 body.sidebar-collapsed .wsy-sidebar-footer {
     display: none;
 }
 
+/* 收起态只剩图标：箭头和子菜单都藏掉，图标居中 */
+body.sidebar-collapsed .wsy-nav-arrow,
+body.sidebar-collapsed .wsy-nav-sub {
+    display: none;
+}
+
+body.sidebar-collapsed .wsy-nav-item,
 body.sidebar-collapsed .wsy-nav-item.sub {
-    padding-left: 22px;
+    padding-left: 12px;
+    padding-right: 12px;
+    justify-content: center;
 }
 
 body.sidebar-collapsed .wsy-main {
     margin-left: 64px;
 }
 
+/* ==================== 面包屑 + 多页签 ==================== */
+
+/* 顶栏左侧改成路径导航，末级就是当前页标题，原来 h1 的信息没丢 */
+.wsy-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    color: var(--wsy-muted);
+    min-width: 0;
+}
+
+.wsy-crumb a {
+    color: var(--wsy-muted);
+    text-decoration: none;
+    flex: 0 0 auto;
+}
+
+.wsy-crumb a:hover {
+    color: var(--wsy-primary);
+}
+
+.wsy-crumb i {
+    font-size: 10px;
+    color: #cbd5e1;
+    flex: 0 0 auto;
+}
+
+.wsy-crumb span {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wsy-crumb .current {
+    color: var(--wsy-text);
+    font-weight: 600;
+}
+
+/* 页签条：高度固定，内容横向滚动，不换行 */
+.wsy-tabs {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 8px 0 10px;
+    background: var(--wsy-card-bg);
+    border-bottom: 1px solid var(--wsy-border);
+    position: relative;
+    z-index: 80;
+}
+
+.wsy-tabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 6px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;          /* Firefox：页签多了用滚轮横滚，不显示滚动条 */
+    -ms-overflow-style: none;
+}
+
+.wsy-tabs-scroll::-webkit-scrollbar {
+    height: 0;
+}
+
+.wsy-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 6px 0 10px;
+    border: 1px solid var(--wsy-border);
+    border-radius: 4px;
+    background: var(--wsy-card-bg);
+    color: var(--wsy-text);
+    font-size: 12.5px;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.wsy-tab:hover {
+    background: var(--wsy-soft-bg);
+    color: var(--wsy-primary);
+    border-color: #cbd5e1;
+}
+
+.wsy-tab.active {
+    background: var(--wsy-primary);
+    border-color: var(--wsy-primary);
+    color: #fff;
+}
+
+/* 关闭按钮：默认淡显，悬停才明显，避免一排 × 太扎眼 */
+.wsy-tab .wsy-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    font-size: 11px;
+    color: inherit;
+    opacity: .45;
+}
+
+.wsy-tab .wsy-tab-close:hover {
+    opacity: 1;
+    background: rgba(15,23,42,.1);
+}
+
+.wsy-tab.active .wsy-tab-close:hover {
+    background: rgba(255,255,255,.28);
+}
+
+.wsy-tabs-more {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--wsy-border);
+    border-radius: 4px;
+    background: var(--wsy-card-bg);
+    color: var(--wsy-muted);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wsy-tabs-more:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-text);
+}
+
+.wsy-tabs-menu {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: 38px;
+    min-width: 118px;
+    padding: 4px;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 8px;
+    box-shadow: 0 10px 24px rgba(15,23,42,.14);
+    z-index: 130;
+}
+
+.wsy-tabs-menu.show {
+    display: block;
+}
+
+.wsy-tabs-menu button {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    font-size: 13px;
+    color: var(--wsy-text);
+    cursor: pointer;
+}
+
+.wsy-tabs-menu button:hover {
+    background: var(--wsy-hover-bg);
+    color: var(--wsy-primary);
+}
+
 /* ==================== 卡片 ==================== */
 
 .wsy-card {
-    background: #fff;
+    background: var(--wsy-card-bg);
     border: 1px solid var(--wsy-border);
     border-radius: 10px;
     margin-bottom: 16px;
@@ -353,7 +683,7 @@ body.sidebar-collapsed .wsy-main {
 }
 
 .wsy-stat {
-    background: #fff;
+    background: var(--wsy-card-bg);
     border: 1px solid var(--wsy-border);
     border-radius: 10px;
     padding: 16px 18px;
@@ -373,10 +703,10 @@ body.sidebar-collapsed .wsy-main {
     flex: 0 0 44px;
 }
 
-.wsy-stat-icon.blue { background: #eff6ff; color: #2563eb; }
-.wsy-stat-icon.green { background: #f0fdf4; color: #16a34a; }
-.wsy-stat-icon.red { background: #fef2f2; color: #dc2626; }
-.wsy-stat-icon.amber { background: #fffbeb; color: #d97706; }
+.wsy-stat-icon.blue { background: var(--wsy-tint-blue); color: var(--wsy-primary); }
+.wsy-stat-icon.green { background: var(--wsy-tint-green); color: var(--wsy-success); }
+.wsy-stat-icon.red { background: var(--wsy-tint-red); color: var(--wsy-danger); }
+.wsy-stat-icon.amber { background: var(--wsy-tint-amber); color: var(--wsy-warn); }
 
 .wsy-stat-meta {
     min-width: 0;
@@ -404,8 +734,8 @@ body.sidebar-collapsed .wsy-main {
 }
 
 .wsy-table thead th {
-    background: #f8fafc;
-    color: #475569;
+    background: var(--wsy-soft-bg);
+    color: var(--wsy-text);
     font-weight: 600;
     font-size: 12.5px;
     text-align: left;
@@ -416,18 +746,18 @@ body.sidebar-collapsed .wsy-main {
 
 .wsy-table tbody td {
     padding: 10px 12px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--wsy-border);
     vertical-align: middle;
 }
 
 /* 斑马纹：偶数行浅灰，横向看数据不容易串行 */
 .wsy-table tbody tr:nth-child(even) {
-    background: #f6f8fb;
+    background: var(--wsy-soft-bg);
 }
 
 /* 悬停加深（比斑马纹深一档，两种行都能看出反馈） */
 .wsy-table tbody tr:hover {
-    background: #e6eef9;
+    background: var(--wsy-hover-bg);
 }
 
 .wsy-table tbody tr:last-child td {
@@ -466,11 +796,11 @@ body.sidebar-collapsed .wsy-main {
     white-space: nowrap;
 }
 
-.wsy-tag.gray { background: #f1f5f9; color: #64748b; }
-.wsy-tag.blue { background: #eff6ff; color: #2563eb; }
-.wsy-tag.green { background: #f0fdf4; color: #16a34a; }
-.wsy-tag.red { background: #fef2f2; color: #dc2626; }
-.wsy-tag.amber { background: #fffbeb; color: #d97706; }
+.wsy-tag.gray { background: var(--wsy-hover-bg); color: var(--wsy-muted); }
+.wsy-tag.blue { background: var(--wsy-tint-blue); color: var(--wsy-primary); }
+.wsy-tag.green { background: var(--wsy-tint-green); color: var(--wsy-success); }
+.wsy-tag.red { background: var(--wsy-tint-red); color: var(--wsy-danger); }
+.wsy-tag.amber { background: var(--wsy-tint-amber); color: var(--wsy-warn); }
 
 .wsy-dot {
     width: 7px;
@@ -479,9 +809,9 @@ body.sidebar-collapsed .wsy-main {
     display: inline-block;
 }
 
-.wsy-dot.online { background: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.15); }
-.wsy-dot.offline { background: #94a3b8; }
-.wsy-dot.alarm { background: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
+.wsy-dot.online { background: var(--wsy-success); box-shadow: 0 0 0 3px rgba(22,163,74,.15); }
+.wsy-dot.offline { background: var(--wsy-text-dim); }
+.wsy-dot.alarm { background: var(--wsy-danger); box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
 
 /* ==================== 实时数据卡片 ==================== */
 
@@ -492,7 +822,7 @@ body.sidebar-collapsed .wsy-main {
 }
 
 .wsy-device {
-    background: #fff;
+    background: var(--wsy-card-bg);
     border: 1px solid var(--wsy-border);
     border-radius: 10px;
     overflow: hidden;
@@ -501,7 +831,7 @@ body.sidebar-collapsed .wsy-main {
 }
 
 .wsy-device.alarm {
-    border-color: #fca5a5;
+    border-color: var(--wsy-danger);
     box-shadow: 0 0 0 3px rgba(220,38,38,.06);
 }
 
@@ -509,9 +839,15 @@ body.sidebar-collapsed .wsy-main {
     opacity: .72;
 }
 
+/* 深色下 opacity 会把浅色文字压暗到看不清，抬到 .92，
+   离线感靠右上角的「离线」标签和灰色圆点表达就够了 */
+html[data-theme="dark"] .wsy-device.offline {
+    opacity: .92;
+}
+
 .wsy-device-head {
     padding: 12px 14px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--wsy-border);
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -541,14 +877,14 @@ body.sidebar-collapsed .wsy-main {
 }
 
 .wsy-metric {
-    background: #f8fafc;
+    background: var(--wsy-soft-bg);
     border-radius: 8px;
     padding: 9px 10px;
     text-align: center;
 }
 
 .wsy-metric.alarm {
-    background: #fef2f2;
+    background: var(--wsy-tint-red);
 }
 
 .wsy-metric-name {
@@ -573,7 +909,7 @@ body.sidebar-collapsed .wsy-main {
 
 .wsy-metric-unit {
     font-size: 10.5px;
-    color: #94a3b8;
+    color: var(--wsy-muted);
     margin-left: 1px;
     font-weight: 400;
 }
@@ -591,7 +927,7 @@ body.sidebar-collapsed .wsy-main {
     flex: 0 0 104px;
     text-align: right;
     font-size: 13.5px;
-    color: #475569;
+    color: var(--wsy-text);
     padding-top: 7px;
 }
 
@@ -614,7 +950,7 @@ body.sidebar-collapsed .wsy-main {
 .form-control,
 .form-select {
     font-size: 13.5px;
-    border-color: #dbe1e8;
+    border-color: var(--wsy-border);
 }
 
 .form-control:focus,
@@ -699,10 +1035,10 @@ body.sidebar-collapsed .wsy-main {
     min-width: 32px;
     height: 30px;
     border: 1px solid var(--wsy-border);
-    background: #fff;
+    background: var(--wsy-card-bg);
     border-radius: 6px;
     font-size: 13px;
-    color: #475569;
+    color: var(--wsy-text);
     cursor: pointer;
 }
 
@@ -796,7 +1132,7 @@ body.sidebar-collapsed .wsy-main {
 
 .wsy-tree-children {
     padding-left: 24px;
-    border-left: 1px dashed #e2e8f0;
+    border-left: 1px dashed var(--wsy-border);
     margin-left: 8px;
 }
 
@@ -814,7 +1150,7 @@ body.sidebar-collapsed .wsy-main {
 .wsy-login-box {
     width: 100%;
     max-width: 400px;
-    background: #fff;
+    background: var(--wsy-card-bg);
     border-radius: 14px;
     padding: 34px 32px 30px;
     box-shadow: 0 20px 50px rgba(0,0,0,.28);
@@ -943,7 +1279,7 @@ body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-card-body {
 body.page-fixed-list .wsy-table thead th {
     position: sticky;
     top: 0;
-    background: #fff;
+    background: var(--wsy-card-bg);
     z-index: 2;
     box-shadow: inset 0 -1px 0 var(--wsy-border);
 }
@@ -953,7 +1289,7 @@ body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-card-body > .w
 body.page-fixed-list .wsy-content > .wsy-card.is-main-card > .wsy-pager {
     position: sticky;
     bottom: 0;
-    background: #fff;
+    background: var(--wsy-card-bg);
     z-index: 2;
 }
 
@@ -981,4 +1317,182 @@ body.page-fixed-list.page-home .wsy-card-body.home-grid-body {
 body.page-fixed-list.page-home .wsy-card-body.home-grid-body::-webkit-scrollbar {
     width: 0;
     height: 0;                      /* Chrome / Edge / Safari */
+}
+
+/* ---------- 首页「实时监测」：5 台设备横排一行，高度固定，不滚动 ---------- */
+
+/* 关键：这张卡的高度由内容决定，不参与和「最近报警」平分剩余高度。
+   原来两张卡一个 flex:1 1 0（基础高度 0）、一个 flex:1 1 auto（基础高度=内容），
+   结果报警卡几乎吃掉整个剩余空间，实时监测卡被压到只剩设备名那一行，
+   下面的温湿度数值被压成 0 高度看不到。 */
+body.page-fixed-list.page-home .wsy-content > .wsy-card.home-realtime {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+}
+
+/* 用 flex 等分而不是 grid：5 个正好一行，设备少于 5 个时也能铺满不空列 */
+body.page-fixed-list.page-home .wsy-device-grid {
+    display: flex;
+    gap: 12px;
+}
+
+body.page-fixed-list.page-home .wsy-device {
+    flex: 1 1 0;
+    min-width: 0;                   /* 允许收缩，否则长设备名会把卡片撑宽 */
+}
+
+/* 卡片内部压紧一些，横向 5 列时数值才放得下 */
+body.page-fixed-list.page-home .wsy-device-head {
+    padding: 10px 12px;
+}
+
+body.page-fixed-list.page-home .wsy-device-name {
+    font-size: 13px;
+}
+
+body.page-fixed-list.page-home .wsy-device-sub {
+    font-size: 11.5px;
+    margin-top: 2px;
+}
+
+body.page-fixed-list.page-home .wsy-device-body {
+    padding: 8px 10px 10px;
+    gap: 6px;
+    align-content: start;
+}
+
+body.page-fixed-list.page-home .wsy-metric {
+    padding: 6px 8px;
+}
+
+body.page-fixed-list.page-home .wsy-metric-name {
+    font-size: 11px;
+}
+
+body.page-fixed-list.page-home .wsy-metric-value {
+    font-size: 17px;
+    line-height: 1.25;
+}
+
+/* =========================================================
+   首页：系统健康条（原来的 5 张大卡片压成一行）
+   ========================================================= */
+.wsy-health-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 11px 16px;
+    background: var(--wsy-card-bg);
+    border: 1px solid var(--wsy-border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    box-shadow: var(--wsy-shadow);
+}
+
+.wsy-health-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--wsy-muted);
+    padding-right: 16px;
+    border-right: 1px solid var(--wsy-border);
+}
+
+.wsy-health-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--wsy-text);
+    cursor: default;
+}
+
+.wsy-health-item .wsy-health-hint {
+    font-size: 11.5px;
+    color: var(--wsy-muted);
+}
+
+.wsy-health-item .wsy-health-state {
+    font-weight: 600;
+}
+
+/* =========================================================
+   首页：待处理报警置顶条（仅有未处理时渲染）
+   ========================================================= */
+.wsy-pending {
+    background: var(--wsy-tint-red);
+    border: 1px solid rgba(220, 38, 38, 0.22);
+    border-radius: 10px;
+    padding: 12px 16px 10px;
+    margin-bottom: 16px;
+}
+
+.wsy-pending-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.wsy-pending-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--wsy-danger);
+}
+
+.wsy-pending-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 13px;
+    color: var(--wsy-text);
+    border-top: 1px dashed rgba(220, 38, 38, 0.18);
+}
+
+.wsy-pending-item:first-of-type {
+    border-top: none;
+    padding-top: 2px;
+}
+
+.wsy-pending-item .wsy-pending-device {
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.wsy-pending-item .wsy-pending-content {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wsy-muted);
+}
+
+.wsy-pending-item .wsy-pending-time {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--wsy-muted);
+}
+
+/* 首页实时卡片：紧凑版（高度砍半，6 台一屏） */
+.wsy-device-grid.compact .wsy-device-body {
+    padding: 10px 14px;
+}
+
+.wsy-device-grid.compact .wsy-metric-value {
+    font-size: 19px;
+}
+
+/* 离线设备在卡片里的占位，比 ** 更清楚 */
+.wsy-device-offline {
+    font-size: 13px;
+    color: var(--wsy-muted);
+    padding: 6px 0;
 }

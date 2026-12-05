@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Wsy.AppService.IAppServices;
@@ -36,6 +36,31 @@ namespace Wsy.AppService.AppServices
             return _mon.GetHistory(query);
         }
 
+        public List<DataEditLogView> GetDataEditLogs(DateTime begin, int take)
+        {
+            return _mon.GetDataEditLogs(begin, take);
+        }
+
+        public int CountHistory(DataQuery query)
+        {
+            if (query == null || query.DeviceId <= 0) return 0;
+
+            return _mon.CountHistory(query);
+        }
+
+        public List<DataAggregateView> GetAggregatedHistory(DataQuery query)
+        {
+            if (query == null || query.DeviceId <= 0) return new List<DataAggregateView>();
+
+            if (!query.BeginTime.HasValue) query.BeginTime = DateTime.Now.AddDays(-1);
+            if (!query.EndTime.HasValue) query.EndTime = DateTime.Now;
+
+            // 没指定粒度就默认按小时
+            if (!query.IsAggregated) query.GroupBy = "hour";
+
+            return _mon.GetAggregatedHistory(query);
+        }
+
         public List<DataHistoryView> GetHistoryForExport(DataQuery query, int maxRows)
         {
             if (query == null || query.DeviceId <= 0)
@@ -50,96 +75,17 @@ namespace Wsy.AppService.AppServices
             return _mon.GetHistoryForExport(query, maxRows);
         }
 
-        public bool EditHistoryValue(long id, int deviceId, int monTypeId, DateTime collectTime, decimal newValue,
-            string reason, int operatorId, string operatorName, string operatorIp,
-            out string message, out long editLogId)
+        public List<ComplianceRateView> GetComplianceRates(ComplianceQuery query)
         {
-            message = "";
-            editLogId = 0;
+            if (query == null || query.DeviceId <= 0) return new List<ComplianceRateView>();
 
-            if (deviceId <= 0 || monTypeId <= 0)
-            {
-                message = "设备或指标参数不正确";
-                return false;
-            }
+            // 不传时间默认最近 30 天，和页面默认值保持一致
+            if (!query.BeginTime.HasValue) query.BeginTime = DateTime.Today.AddDays(-29);
+            if (!query.EndTime.HasValue) query.EndTime = DateTime.Today;
 
-            if (string.IsNullOrWhiteSpace(reason))
-            {
-                message = "必须填写修改原因，便于事后追溯";
-                return false;
-            }
-
-            if (reason.Trim().Length > 200)
-            {
-                message = "修改原因不能超过 200 字";
-                return false;
-            }
-
-            // 优先按主键定位：CollectTime 带毫秒（如 16:48:24.957），界面只能显示到秒，
-            // 同秒还可能有多条别的记录，只靠时间匹配会找不到或改错行。
-            MON_DataHistory target = null;
-
-            if (id > 0)
-            {
-                target = _db.MON_DataHistory.FirstOrDefault(x => x.Id == id);
-            }
-
-            if (target == null)
-            {
-                // 兜底：按「设备 + 指标 + 这一秒内」找最早一条
-                var from = collectTime;
-                var to = collectTime.AddSeconds(1);
-                target = _db.MON_DataHistory
-                    .Where(x => x.DeviceId == deviceId && x.MonTypeId == monTypeId
-                             && x.CollectTime >= from && x.CollectTime < to)
-                    .OrderBy(x => x.CollectTime)
-                    .FirstOrDefault();
-            }
-
-            if (target == null)
-            {
-                message = "没找到这条历史记录，可能已被清理，请刷新页面重试";
-                return false;
-            }
-
-            // 用库里真实的值，不信任前端传来的
-            deviceId = target.DeviceId;
-            monTypeId = target.MonTypeId;
-            collectTime = target.CollectTime;
-
-            decimal oldValue = target.Value;
-
-            if (oldValue == newValue)
-            {
-                message = "新值和原值一样，没有需要修改的";
-                return false;
-            }
-
-            // 先写审计再改数据：万一改数据失败，日志留着也能看出有人在尝试
-            var log = new MON_DataEditLog
-            {
-                TableName = "MON_DataHistory",
-                DeviceId = deviceId,
-                MonTypeId = monTypeId,
-                CollectTime = collectTime,
-                OldValue = oldValue,
-                NewValue = newValue,
-                EditReason = reason.Trim(),
-                OperatorId = operatorId,
-                OperatorName = operatorName,
-                OperatorIp = operatorIp,
-                EditTime = DateTime.Now
-            };
-            _db.MON_DataEditLog.Add(log);
-
-            target.Value = newValue;
-
-            _db.SaveChanges();
-
-            editLogId = log.Id;
-            message = "已修改：原值 " + oldValue + " → 新值 " + newValue;
-            return true;
+            return _mon.GetComplianceRates(query);
         }
+
     }
 
     /// <summary>报警查询与处理。</summary>
@@ -188,7 +134,9 @@ namespace Wsy.AppService.AppServices
 
             if (alarm.Status != 0)
             {
-                message = "该报警已处理过了";
+                message = alarm.Status == 3
+                    ? "该报警已自动恢复（数值已回到正常范围），无需处理"
+                    : "该报警已处理过了";
                 return false;
             }
 

@@ -1,11 +1,8 @@
 <view class="page">
 
-  <!-- 加载中：骨架屏 -->
+  <!-- 骨架屏 -->
   <block wx:if="{{loading}}">
-    <view class="skeleton-card">
-      <view class="skeleton skeleton-line w60"></view>
-      <view class="skeleton skeleton-line w40"></view>
-    </view>
+    <view class="skeleton-card" style="height:220rpx;"></view>
     <view class="skeleton-card">
       <view class="skeleton-metrics">
         <view class="skeleton skeleton-metric"></view>
@@ -16,72 +13,114 @@
 
   <block wx:elif="{{device}}">
 
-    <!-- 设备信息 -->
+    <!-- 设备头 -->
     <view class="hero">
-      <view class="hero-title">{{device.deviceName}}</view>
-      <view class="hero-sub" style="margin-top:14rpx;">
-        <text class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">
+      <view class="hero-top">
+        <view style="min-width:0;">
+          <view class="hero-title">{{device.deviceName}}</view>
+          <view class="hero-sub">{{device.areaName}}<text wx:if="{{device.installAddress}}"> · {{device.installAddress}}</text></view>
+        </view>
+        <view class="hero-pill">
+          <text style="display:inline-block;width:12rpx;height:12rpx;border-radius:50%;margin-right:8rpx;
+                       background:{{device.onlineStatus === 1 ? '#4ade80' : '#cbd5e1'}};"></text>
           {{device.onlineStatus === 1 ? '在线' : '离线'}}
-        </text>
-        <text style="margin-left:12rpx;">编号 {{device.deviceNo}}</text>
+        </view>
       </view>
-      <view class="hero-sub" wx:if="{{device.areaName}}" style="margin-top:10rpx;">
-        {{device.areaName}}<text wx:if="{{device.installAddress}}"> · {{device.installAddress}}</text>
+
+      <view class="hero-sub" style="margin-top:18rpx;">
+        编号 {{device.deviceNo}} · {{device.deviceTypeName}}
       </view>
-      <view class="hero-sub" style="margin-top:10rpx;">
-        型号 {{device.deviceTypeName}} · 最后上报 {{device.lastText}}
+      <view class="hero-sub" style="margin-top:6rpx;">
+        最后上报 {{device.lastText}}
       </view>
     </view>
 
-    <!-- 指标卡片 -->
+    <!-- 指标大卡 -->
     <view class="card">
       <view class="card-head">
-        <text class="card-title">监测指标</text>
-        <text style="font-size:24rpx;color:#94a3b8;">点击切换下方曲线</text>
+        <text class="card-title">实时读数</text>
+        <text style="font-size:23rpx;color:#94a3b8;">点卡片切换下方曲线</text>
       </view>
 
       <view class="metrics">
         <view wx:for="{{items}}" wx:key="monTypeId" wx:for-item="item"
               class="metric {{item.isAlarm ? 'is-alarm' : ''}} {{item.monTypeId === activeTypeId ? 'active-metric' : ''}}"
-              style="{{item.monTypeId === activeTypeId ? 'background:#eff6ff;' : ''}}"
               bindtap="onSwitchType" data-id="{{item.monTypeId}}">
           <view class="metric-name">{{item.typeName}}</view>
           <view class="metric-value">
             {{item.valueText}}<text class="metric-unit">{{item.unit}}</text>
           </view>
-          <view style="font-size:20rpx;color:#cbd5e1;margin-top:4rpx;">
-            {{item.minText}} ~ {{item.maxText}}
-          </view>
+
+          <block wx:if="{{item.hasRange}}">
+            <view class="gauge">
+              <view class="gauge-fill {{item.isAlarm ? 'alarm' : ''}}" style="width:{{item.pct}}%;"></view>
+              <view class="gauge-pin {{item.isAlarm ? 'alarm' : ''}}" style="left:{{item.pct}}%;"></view>
+            </view>
+            <view class="metric-range">正常 {{item.minText}} ~ {{item.maxText}}</view>
+          </block>
+          <view wx:else class="metric-range">未设阈值</view>
         </view>
       </view>
     </view>
 
     <!-- 曲线 -->
     <view class="card">
-      <view class="card-head" style="margin-bottom:16rpx;">
-        <text class="card-title">历史变化</text>
-        <view style="display:flex;gap:10rpx;">
+      <view class="card-head" style="margin-bottom:14rpx;">
+        <text class="card-title">变化趋势</text>
+        <view class="segment" style="margin:0;padding:4rpx;">
           <view wx:for="{{ranges}}" wx:key="hours" wx:for-item="range" wx:for-index="idx"
-                class="tag {{rangeIndex === idx ? 'tag-blue' : 'tag-gray'}}"
+                class="segment-item {{rangeIndex === idx ? 'active' : ''}}"
+                style="padding:6rpx 14rpx;font-size:22rpx;white-space:nowrap;"
                 bindtap="onSwitchRange" data-index="{{idx}}">{{range.label}}</view>
         </view>
       </view>
 
-      <view style="position:relative;height:380rpx;">
-        <canvas type="2d" id="chart" style="width:100%;height:380rpx;"></canvas>
+      <view style="position:relative;height:360rpx;">
+        <canvas type="2d" id="chart" style="width:100%;height:360rpx;"></canvas>
         <view wx:if="{{chartLoading}}"
-              style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:24rpx;">
+              style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;
+                     justify-content:center;color:#94a3b8;font-size:24rpx;">
           加载中...
+        </view>
+        <view wx:elif="{{chartEmpty}}"
+              style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;
+                     justify-content:center;color:#c3ccd8;font-size:24rpx;">
+          该时间段还没有数据
         </view>
       </view>
     </view>
 
-    <view style="text-align:center;padding:10rpx 0 30rpx;">
-      <text style="font-size:24rpx;color:#2563eb;" bindtap="onHandleAlarm">查看报警记录 ›</text>
+    <!-- 最近报警 -->
+    <view class="card" wx:if="{{recentAlarms.length > 0}}">
+      <view class="card-head" style="margin-bottom:10rpx;">
+        <text class="card-title">最近报警</text>
+        <text class="card-more" bindtap="onHandleAlarm">全部记录 ›</text>
+      </view>
+
+      <view wx:for="{{recentAlarms}}" wx:key="id" wx:for-item="alarm"
+            style="padding:16rpx 0;border-top:1rpx solid #f1f5f9;">
+        <view style="display:flex;justify-content:space-between;align-items:center;">
+          <view style="flex:1;min-width:0;">
+            <view style="font-size:25rpx;color:#334155;line-height:1.5;">{{alarm.content}}</view>
+            <view style="font-size:21rpx;color:#b6c0cd;margin-top:6rpx;">{{alarm.timeText}}</view>
+          </view>
+          <view class="tag {{alarm.status === 0 ? 'tag-red' : (alarm.status === 1 ? 'tag-green' : 'tag-gray')}}">
+            {{alarm.status === 0 ? '待处理' : (alarm.status === 1 ? '已处理' : '已忽略')}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view style="display:flex;gap:16rpx;margin-top:6rpx;">
+      <view class="btn-ghost" style="flex:1;" bindtap="onHandleAlarm">报警记录</view>
+      <view class="btn-primary" style="flex:1;" bindtap="onRefresh">刷新数据</view>
     </view>
 
   </block>
 
-  <view class="empty" wx:else>设备不存在</view>
+  <view class="empty" wx:else>
+    <view class="empty-icon">—</view>
+    <view class="empty-title">设备不存在或无权查看</view>
+  </view>
 
 </view>

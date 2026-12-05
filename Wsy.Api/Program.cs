@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -13,6 +13,25 @@ builder.Host.UseWindowsService(options =>
 {
     options.ServiceName = "WsyCollectorApi";
 });
+
+// 服务模式下没有控制台，日志同时写 Windows 事件查看器（Windows 日志 → 应用程序 → 来源 WsyCollectorApi）。
+// 采集接口每秒都有上报日志，事件日志只收「警告」及以上，否则一天就能把系统日志刷满。
+if (OperatingSystem.IsWindows())
+{
+    AddWindowsEventLog(builder.Logging);
+}
+
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+static void AddWindowsEventLog(ILoggingBuilder logging)
+{
+    logging.AddEventLog(settings =>
+    {
+        settings.SourceName = "WsyCollectorApi";
+        settings.LogName = "Application";
+    });
+    logging.AddFilter<Microsoft.Extensions.Logging.EventLog.EventLogLoggerProvider>(
+        null, LogLevel.Warning);
+}
 
 builder.Services.AddControllers();
 
@@ -32,6 +51,9 @@ builder.Services.AddSingleton<WeChatService>();
 
 builder.Services.AddScoped<CollectService>();
 builder.Services.AddScoped<MiniService>();
+
+// 设备指令：设备上报时取走待执行指令（改设备屏幕显示值）
+builder.Services.AddScoped<DeviceCommandService>();
 
 // 定时任务（在线判定 / 数据清理 / 报警推送）放在独立的 Wsy.Job 里，
 // 本服务只负责接口，职责单一，也避免两个进程重复跑同一批定时逻辑。
@@ -112,6 +134,18 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// 启动自检：先确认依赖的表都在。缺表时日志报警 + 写失败心跳（后台首页会亮红灯），
+// 但不阻止启动 —— 现场可能需要先进后台改配置。
+try
+{
+    var checkDb = app.Services.GetRequiredService<DbConnectionFactory>();
+    StartupCheck.Run(checkDb, app.Logger);
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "启动自检无法执行（DbConnectionFactory 未就绪）");
+}
 
 app.UseSwagger();
 app.UseSwaggerUI(c =>

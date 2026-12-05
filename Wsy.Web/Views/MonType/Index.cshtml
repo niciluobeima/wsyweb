@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "监测类型";
     var data = ViewBag.Data as List<Wsy.Domain.Entitys.Monitor.MON_Type> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
     bool canAdd = Can("montype:add");
@@ -10,7 +10,7 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-thermometer-half"></i>监测类型字典</h3>
         <div class="d-flex gap-2 align-items-center">
-            <span style="font-size:12.5px;color:#94a3b8;">这里定义的指标，建设备型号时才能勾选</span>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">这里定义的指标，建设备型号时才能勾选</span>
             @if (canAdd)
             {
                 <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增类型</button>
@@ -43,19 +43,19 @@
                         @foreach (var item in data)
                         {
                             <tr>
-                                <td style="color:#94a3b8;">@item.Sort</td>
+                                <td style="color:var(--wsy-text-dim);">@item.Sort</td>
                                 <td>
                                     <strong>@item.TypeName</strong>
                                     @if (!string.IsNullOrEmpty(item.Remark))
                                     {
-                                        <div style="font-size:11.5px;color:#94a3b8;">@item.Remark</div>
+                                        <div style="font-size:11.5px;color:var(--wsy-text-dim);">@item.Remark</div>
                                     }
                                 </td>
-                                <td><code style="color:#2563eb;">@item.TypeCode</code></td>
+                                <td><code style="color:var(--wsy-primary);">@item.TypeCode</code></td>
                                 <td>@item.Unit</td>
                                 <td>@(item.DataType == 1 ? "数值" : "开关量")</td>
                                 <td>@item.DecimalDigits</td>
-                                <td style="font-size:12.5px;color:#475569;">
+                                <td style="font-size:12.5px;color:var(--wsy-text-soft);">
                                     @(item.DefaultMin.HasValue ? item.DefaultMin.Value.ToString("F" + item.DecimalDigits) : "—")
                                     ~
                                     @(item.DefaultMax.HasValue ? item.DefaultMax.Value.ToString("F" + item.DecimalDigits) : "—")
@@ -102,13 +102,13 @@
                 <div class="row">
                     <div class="col-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 类型名称</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 类型名称</label>
                             <input type="text" class="form-control" id="typeName" maxlength="50" placeholder="例如：氨气" />
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 类型编码</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 类型编码</label>
                             <input type="text" class="form-control" id="typeCode" maxlength="30" placeholder="如 nh3（建好后不可改）" />
                         </div>
                     </div>
@@ -148,12 +148,6 @@
                         <div class="mb-3">
                             <label class="form-label">默认上限</label>
                             <input type="number" step="0.001" class="form-control" id="defaultMax" placeholder="可留空" />
-                        </div>
-                    </div>
-                    <div class="col-8">
-                        <div class="mb-3">
-                            <label class="form-label">图标（Bootstrap Icons 类名）</label>
-                            <input type="text" class="form-control" id="icon" maxlength="50" placeholder="bi-thermometer-half" />
                         </div>
                     </div>
                     <div class="col-4">
@@ -204,7 +198,6 @@
                     document.getElementById('decimalDigits').value = '1';
                     document.getElementById('defaultMin').value = '';
                     document.getElementById('defaultMax').value = '';
-                    document.getElementById('icon').value = '';
                     document.getElementById('sort').value = '0';
                     document.getElementById('status').value = '1';
                     document.getElementById('remark').value = '';
@@ -229,7 +222,6 @@
                         document.getElementById('decimalDigits').value = d.decimalDigits;
                         document.getElementById('defaultMin').value = d.defaultMin === null ? '' : d.defaultMin;
                         document.getElementById('defaultMax').value = d.defaultMax === null ? '' : d.defaultMax;
-                        document.getElementById('icon').value = d.icon || '';
                         document.getElementById('sort').value = d.sort;
                         document.getElementById('status').value = d.status;
                         document.getElementById('remark').value = d.remark || '';
@@ -273,7 +265,6 @@
                     DecimalDigits: document.getElementById('decimalDigits').value,
                     DefaultMin: document.getElementById('defaultMin').value,
                     DefaultMax: document.getElementById('defaultMax').value,
-                    Icon: document.getElementById('icon').value.trim(),
                     Sort: document.getElementById('sort').value,
                     Status: document.getElementById('status').value,
                     Remark: document.getElementById('remark').value.trim()

@@ -28,18 +28,24 @@ namespace Wsy.Web.Controllers
             return View();
         }
 
-        [HttpGet]
-        public ActionResult List(AlarmQuery query)
+        /// <summary>
+        /// 推送日志：每条报警推给了谁、成功没有、失败原因。
+        /// 现场说「我没收到报警」时先看这里——一眼能分出是没订阅、模板字段错、还是 AppId 错。
+        /// </summary>
+        public ActionResult PushLogs(int? status, int? days)
         {
-            return Ok(AlarmService.GetAlarms(query ?? new AlarmQuery()));
-        }
+            int span = days ?? 7;
+            if (span <= 0 || span > 90) span = 7;
 
-        [HttpGet]
-        public ActionResult Detail(int id)
-        {
-            var alarm = AlarmService.GetAlarm(id);
-            if (alarm == null) return Fail("报警记录不存在");
-            return Ok(alarm);
+            DateTime begin = DateTime.Today.AddDays(-span + 1);
+
+            var logs = MonitorService.GetPushLogs(status, begin, 500);
+
+            ViewBag.Status = status;
+            ViewBag.Days = span;
+            ViewBag.HasMiniBound = MonitorService.HasMiniBoundUser();
+
+            return View(logs);
         }
 
         /// <summary>处理单条报警。status：1=已处理，2=已忽略。</summary>
@@ -93,7 +99,8 @@ namespace Wsy.Web.Controllers
             string[] headers =
             {
                 "报警时间", "级别", "设备", "设备编号", "区域", "指标",
-                "报警值", "下限", "上限", "报警内容", "状态", "处理人", "处理时间", "处理备注"
+                "报警值", "下限", "上限", "报警内容", "状态", "处理人", "处理时间", "处理备注",
+                "恢复时间", "恢复值"
             };
 
             var cells = rows.Select(x => new object[]
@@ -111,10 +118,13 @@ namespace Wsy.Web.Controllers
                 StatusText(x.Status),
                 x.HandleUserName,
                 x.HandleTime,
-                x.HandleRemark
+                x.HandleRemark,
+                x.RecoverTime,
+                x.RecoverValue
             });
 
-            byte[] bytes = ExcelHelper.Build("报警记录", headers, cells, new[] { 20, 8, 20, 12, 12, 12, 10, 10, 10, 36, 10, 12, 20, 24 });
+            byte[] bytes = ExcelHelper.Build("报警记录", headers, cells,
+                new[] { 20, 8, 20, 12, 12, 12, 10, 10, 10, 36, 10, 12, 20, 24, 20, 10 });
 
             string range = (query.BeginTime.HasValue ? query.BeginTime.Value.ToString("yyyy-MM-dd") : "不限")
                          + " ~ "
@@ -142,6 +152,7 @@ namespace Wsy.Web.Controllers
         {
             if (status == 1) return "已处理";
             if (status == 2) return "已忽略";
+            if (status == 3) return "已恢复";
             return "未处理";
         }
 

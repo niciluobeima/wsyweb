@@ -35,7 +35,12 @@ namespace Wsy.Domain.Entitys.Monitor
         /// <summary>报警发生时间</summary>
         public DateTime AlarmTime { get; set; }
 
-        /// <summary>0 未处理 / 1 已处理 / 2 已忽略</summary>
+        /// <summary>
+        /// 0 未处理 / 1 已处理（人工确认）/ 2 已忽略 / 3 已恢复（系统自动）
+        ///
+        /// 3 与 1 分开是有意的：统计上要能区分「人去确认过」和「系统看数值回来了自动关的」。
+        /// 推送扫描只看 0，所以置 3 之后自然就停止向上级升级。
+        /// </summary>
         public int Status { get; set; }
 
         public int? HandleUserId { get; set; }
@@ -48,8 +53,26 @@ namespace Wsy.Domain.Entitys.Monitor
         [StringLength(300)]
         public string HandleRemark { get; set; }
 
-        /// <summary>推送状态：0 待推送 / 1 成功 / 2 失败 / 3 跳过</summary>
+        /// <summary>恢复正常的时间（系统自动恢复时写入，人工处理时为空）</summary>
+        public DateTime? RecoverTime { get; set; }
+
+        /// <summary>判定恢复时的实测值</summary>
+        public decimal? RecoverValue { get; set; }
+
+        /// <summary>
+        /// 连续正常读数的次数。用于防抖：数值贴着阈值抖动时，
+        /// 要连续 N 次都在范围内才真正恢复，中间只要再超限就归零重数。
+        /// </summary>
+        public int NormalCount { get; set; }
+
+        /// <summary>推送状态：0 待推送 / 1 成功 / 2 失败 / 3 当前层级无人可推</summary>
         public int PushStatus { get; set; }
+
+        /// <summary>已经推送到哪个层级（SYS_AlertLevel.Id），null 表示还没推过</summary>
+        public int? NotifyLevelId { get; set; }
+
+        /// <summary>本级推送时间，升级间隔从这里开始算</summary>
+        public DateTime? NotifyTime { get; set; }
     }
 
     /// <summary>

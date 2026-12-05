@@ -1,4 +1,4 @@
-@using Wsy.Common.DtoModel
+﻿@using Wsy.Common.DtoModel
 @{
     ViewBag.Title = "历史数据";
     var devices = ViewBag.Devices as List<DeviceListView> ?? new List<DeviceListView>();
@@ -11,7 +11,7 @@
     <div class="wsy-card-body">
         <div class="wsy-filter">
             <div style="flex:0 0 220px;">
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">设备</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">设备</label>
                 <select class="form-select form-select-sm" id="filterDevice">
                     <option value="0">请选择设备</option>
                     @foreach (var device in devices)
@@ -23,12 +23,20 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">开始时间</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">开始时间</label>
                 <input type="datetime-local" class="form-control form-control-sm" id="filterBegin" />
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">结束时间</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">结束时间</label>
                 <input type="datetime-local" class="form-control form-control-sm" id="filterEnd" />
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">统计粒度</label>
+                <select class="form-select form-select-sm" id="filterGroup">
+                    <option value="">原始明细</option>
+                    <option value="hour">按小时</option>
+                    <option value="day">按天</option>
+                </select>
             </div>
             <div>
                 <button class="btn btn-sm btn-primary" id="btnSearch"><i class="bi bi-search me-1"></i>查询</button>
@@ -57,7 +65,7 @@
 <div class="wsy-card history-list-card">
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-table"></i>数据明细</h3>
-        <span style="font-size:12.5px;color:#94a3b8;" id="totalTip"></span>
+        <span style="font-size:12.5px;color:var(--wsy-text-dim);" id="totalTip"></span>
     </div>
     <div class="wsy-card-body p-0 history-list-body">
         <div id="tableWrap">
@@ -70,58 +78,6 @@
     </div>
 </div>
 
-@if (ViewBag.CanEdit == true)
-{
-    <div class="modal fade" id="editValueModal" tabindex="-1" data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title"><i class="bi bi-pencil-square me-1"></i>修改数据</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">数据点</label>
-                        <div id="editTarget" style="font-size:13px;color:#475569;"></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-6">
-                            <div class="mb-3">
-                                <label class="form-label">原值</label>
-                                <input type="text" class="form-control form-control-sm" id="editOld" disabled />
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="mb-3">
-                                <label class="form-label"><span style="color:#dc2626;">*</span> 新值</label>
-                                <input type="text" class="form-control form-control-sm" id="editNew" placeholder="修改后的数值" />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label"><span style="color:#dc2626;">*</span> 修改原因</label>
-                        <input type="text" class="form-control form-control-sm" id="editReason" maxlength="200"
-                               placeholder="如：探头校准误差，按标准表修正" />
-                        <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;">
-                            必填。会写入审计日志，谁在什么时候把什么值改成了什么，都能查
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-primary btn-sm" id="btnDoEdit">确认修改</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <style>
-        /* 可编辑的数值格子：鼠标移上去显示虚线框和铅笔，提示能点 */
-        td.num.editable { cursor: pointer; border-bottom: 1px dashed #cbd5e1; }
-        td.num.editable:hover { background: #eff6ff; color: #2563eb; }
-    </style>
-}
-
 @section scripts {
     @* <script src="~/Content/lib/chart.umd.min.js"></script> 曲线图已隐藏 *@
     <script>
@@ -129,7 +85,6 @@
             var chart = null;
             var pageIndex = 1;
             var pageSize = 100;   // 一行对应一个时间点（含温度+湿度两个指标），100 行 ≈ 50 个时间点
-            var canEdit = @(ViewBag.CanEdit == true ? "true" : "false");   // 只有母账户才能改数据
 
             function defaultTimeRange() {
                 var now = new Date();
@@ -181,7 +136,7 @@
                             datasets: [{
                                 label: '监测值',
                                 data: values,
-                                borderColor: '#2563eb',
+                                borderColor: 'var(--wsy-primary)',
                                 backgroundColor: 'rgba(37,99,235,.08)',
                                 borderWidth: 2,
                                 pointRadius: 0,
@@ -205,11 +160,11 @@
                             scales: {
                                 x: {
                                     grid: { display: false },
-                                    ticks: { maxTicksLimit: 12, font: { size: 11 }, color: '#94a3b8' }
+                                    ticks: { maxTicksLimit: 12, font: { size: 11 }, color: 'var(--wsy-text-dim)' }
                                 },
                                 y: {
-                                    grid: { color: '#f1f5f9' },
-                                    ticks: { font: { size: 11 }, color: '#94a3b8' }
+                                    grid: { color: 'var(--wsy-soft-bg)' },
+                                    ticks: { font: { size: 11 }, color: 'var(--wsy-text-dim)' }
                                 }
                             }
                         }
@@ -227,6 +182,14 @@
                 if (!deviceId || deviceId === '0') {
                     wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-inbox"></i>请选择设备并查询</div>';
                     document.getElementById('pager').style.display = 'none';
+                    return;
+                }
+
+                var groupBy = document.getElementById('filterGroup').value;
+
+                // 选了按小时/按天就走聚合接口：一次返回全部时间桶，不分页
+                if (groupBy) {
+                    loadAggregate(deviceId, begin, end, groupBy);
                     return;
                 }
 
@@ -291,15 +254,11 @@
                         cols.forEach(function (c) {
                             var v = r.vals[c];
                             if (v === undefined || v === null) {
-                                html += '<td class="num" style="color:#cbd5e1;">—</td>';
+                                html += '<td class="num" style="color:var(--wsy-text-soft);">—</td>';
                             } else {
                                 var d = digits[c] === undefined ? 1 : digits[c];
-                                var cellCls = 'num' + (canEdit ? ' editable' : '');
-                                var cellAttr = canEdit
-                                    ? ' data-id="' + r.ids[c] + '" data-mtid="' + typeIds[c] + '" data-time="' + wsy.escape(r.time) + '" data-val="' + v + '" data-name="' + wsy.escape(c) + '"'
-                                    : '';
-                                html += '<td class="' + cellCls + '"' + cellAttr + '>' + Number(v).toFixed(d)
-                                     + ' <span style="color:#94a3b8;font-weight:400;">'
+                                html += '<td class="num">' + Number(v).toFixed(d)
+                                     + ' <span style="color:var(--wsy-text-dim);font-weight:400;">'
                                      + wsy.escape(units[c] || '') + '</span></td>';
                             }
                         });
@@ -348,6 +307,81 @@
                 }
             }
 
+            /** 按小时/天聚合：每个指标一列，显示「均值（最小~最大）」，条数放提示里 */
+            function loadAggregate(deviceId, begin, end, groupBy) {
+                var wrap = document.getElementById('tableWrap');
+                var pager = document.getElementById('pager');
+                pager.style.display = 'none';
+
+                wsy.get('/Data/HistoryAggregate', {
+                    deviceId: deviceId,
+                    beginTime: begin,
+                    endTime: end,
+                    groupBy: groupBy
+                }).then(function (res) {
+                    if (res.code !== 0) return;
+
+                    var rows = res.data || [];
+                    if (!rows.length) {
+                        wrap.innerHTML = '<div class="wsy-empty"><i class="bi bi-inbox"></i>该时间段没有数据</div>';
+                        document.getElementById('totalTip').textContent = '';
+                        return;
+                    }
+
+                    // 时间桶 → 指标 → {avg, min, max, cnt}
+                    var bucketMap = {};
+                    var bucketOrder = [];
+                    var cols = [];
+                    var meta = {};   // 指标名 → 小数位/单位（聚合接口联表带回来的）
+
+                    rows.forEach(function (r) {
+                        var b = r.bucket;
+                        if (!bucketMap[b]) { bucketMap[b] = {}; bucketOrder.push(b); }
+                        var name = r.typeName || ('指标' + r.monTypeId);
+                        if (cols.indexOf(name) < 0) {
+                            cols.push(name);
+                            meta[name] = {
+                                digits: r.decimalDigits === undefined || r.decimalDigits === null ? 1 : r.decimalDigits,
+                                unit: r.unit || ''
+                            };
+                        }
+                        bucketMap[b][name] = r;
+                    });
+
+                    var label = groupBy === 'day' ? '日期' : '小时';
+                    var html = '<table class="wsy-table"><thead><tr><th style="width:170px;">' + label + '</th>';
+                    cols.forEach(function (c) {
+                        var u = meta[c] && meta[c].unit ? '（' + meta[c].unit + '）' : '';
+                        html += '<th>' + wsy.escape(c + u) + '</th>';
+                    });
+                    html += '</tr></thead><tbody>';
+
+                    bucketOrder.forEach(function (b) {
+                        html += '<tr><td style="white-space:nowrap;">' + wsy.escape(b) + '</td>';
+                        cols.forEach(function (c) {
+                            var cell = bucketMap[b][c];
+                            if (!cell) {
+                                html += '<td class="num" style="color:var(--wsy-text-soft);">—</td>';
+                                return;
+                            }
+                            var d = meta[c] ? meta[c].digits : 1;
+                            html += '<td class="num" title="采样 ' + cell.cnt + ' 条">'
+                                 + cell.avgValue.toFixed(d)
+                                 + '<span style="font-size:11.5px;color:var(--wsy-text-dim);">（'
+                                 + cell.minValue.toFixed(d) + '~' + cell.maxValue.toFixed(d) + '）'
+                                 + '</span></td>';
+                        });
+                        html += '</tr>';
+                    });
+
+                    html += '</tbody></table>';
+                    wrap.innerHTML = html;
+
+                    document.getElementById('totalTip').textContent =
+                        '共 ' + bucketOrder.length + ' 个' + label + '（括号内为最小值~最大值，鼠标悬停看采样条数）';
+                });
+            }
+
             function load() {
                 pageIndex = 1;
                 // loadChart();  // 曲线图已按需求隐藏
@@ -362,10 +396,36 @@
                     var deviceId = document.getElementById('filterDevice').value;
                     if (!deviceId || deviceId === '0') { wsy.error('请先选择设备'); return; }
 
-                    var params = 'deviceId=' + encodeURIComponent(deviceId)
-                               + '&beginTime=' + encodeURIComponent(document.getElementById('filterBegin').value || '')
-                               + '&endTime=' + encodeURIComponent(document.getElementById('filterEnd').value || '');
-                    window.location.href = '/Data/Export?' + params;
+                    var groupBy = document.getElementById('filterGroup').value;
+                    var baseParams = 'deviceId=' + encodeURIComponent(deviceId)
+                                   + '&beginTime=' + encodeURIComponent(document.getElementById('filterBegin').value || '')
+                                   + '&endTime=' + encodeURIComponent(document.getElementById('filterEnd').value || '')
+                                   + (groupBy ? '&groupBy=' + groupBy : '');
+
+                    // 导出前先查行数：超过 5 万行会截断，明确告诉用户而不是静默丢数据
+                    wsy.get('/Data/ExportCount', {
+                        deviceId: deviceId,
+                        beginTime: document.getElementById('filterBegin').value || '',
+                        endTime: document.getElementById('filterEnd').value || ''
+                    }).then(function (res) {
+                        var LIMIT = 200000;
+                        if (res.code === 0 && res.data > LIMIT) {
+                            // 按 6 秒上报、温湿度 2 指标折算：每 12 秒产生 2 行，即每分钟 10 行
+                            var days = (res.data / 10 / 60 / 24).toFixed(1);
+                            var keepDays = (LIMIT / 10 / 60 / 24).toFixed(1);
+
+                            if (!window.confirm('该时间段共 ' + res.data + ' 行数据（约 ' + days + ' 天），超过单次上限 ' + LIMIT + ' 行（约 ' + keepDays + ' 天）。\n\n'
+                                + '继续导出会按你选择的开始时间往后取，只包含前 ' + LIMIT + ' 行（约 ' + keepDays + ' 天），'
+                                + 'Excel 最后一行会注明实际截止时间。\n\n'
+                                + '要导出完整数据，两个办法：\n'
+                                + '1. 把「统计粒度」改成按小时/按天（行数会少几十倍）\n'
+                                + '2. 分成几段时间分别导出\n\n'
+                                + '是否继续导出前 ' + LIMIT + ' 行？')) {
+                                return;
+                            }
+                        }
+                        window.location.href = '/Data/Export?' + baseParams;
+                    });
                 });
             }
 
@@ -377,71 +437,4 @@
         })();
     </script>
 
-    @if (ViewBag.CanEdit == true)
-    {
-        <script>
-            (function () {
-                // 点表格里的数值格子改数据（只对母账户渲染，其他角色没有 editable 类，点不动）
-                var wrapEl = document.getElementById('tableWrap');
-                var modalEl = document.getElementById('editValueModal');
-                if (!wrapEl || !modalEl) return;
-
-                var modal = new bootstrap.Modal(modalEl);
-                var current = null;
-
-                wrapEl.addEventListener('click', function (e) {
-                    var cell = e.target.closest('td.editable');
-                    if (!cell) return;
-
-                    current = {
-                        id: cell.getAttribute('data-id'),
-                        monTypeId: cell.getAttribute('data-mtid'),
-                        time: cell.getAttribute('data-time'),
-                        oldValue: cell.getAttribute('data-val'),
-                        name: cell.getAttribute('data-name')
-                    };
-
-                    document.getElementById('editTarget').textContent =
-                        current.name + ' · ' + current.time;
-                    document.getElementById('editOld').value = current.oldValue;
-                    document.getElementById('editNew').value = '';
-                    document.getElementById('editReason').value = '';
-                    modal.show();
-                });
-
-                document.getElementById('btnDoEdit').addEventListener('click', function () {
-                    if (!current) return;
-
-                    var newRaw = document.getElementById('editNew').value.trim();
-                    var reason = document.getElementById('editReason').value.trim();
-
-                    if (newRaw === '') { wsy.error('请填写新值'); return; }
-                    if (!/^-?\d+(\.\d+)?$/.test(newRaw)) { wsy.error('新值必须是数字'); return; }
-                    if (!reason) { wsy.error('必须填写修改原因'); return; }
-                    if (Number(newRaw) === Number(current.oldValue)) { wsy.error('新值和原值一样'); return; }
-
-                    var btn = this;
-                    btn.disabled = true;
-
-                    wsy.post('/Data/EditHistoryValue', {
-                        id: current.id,
-                        deviceId: document.getElementById('filterDevice').value,
-                        monTypeId: current.monTypeId,
-                        collectTime: current.time,
-                        newValue: newRaw,
-                        reason: reason
-                    }).then(function (res) {
-                        btn.disabled = false;
-                        if (res.code === 0) {
-                            modal.hide();
-                            wsy.ok(res.message || '已修改');
-                            load();
-                        } else {
-                            wsy.error(res.message);
-                        }
-                    }).catch(function () { btn.disabled = false; });
-                });
-            })();
-        </script>
-    }
 }

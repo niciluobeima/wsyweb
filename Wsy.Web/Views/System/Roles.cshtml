@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "角色权限";
     var data = ViewBag.Data as List<Wsy.Domain.Entitys.System.SYS_Role> ?? new List<Wsy.Domain.Entitys.System.SYS_Role>();
     bool canSave = Can("role:save");
@@ -9,7 +9,7 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-shield-lock"></i>角色列表</h3>
         <div class="d-flex gap-2 align-items-center">
-            <span style="font-size:12.5px;color:#94a3b8;">「超级管理员」内置不可删，拥有全部权限</span>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">「超级管理员」内置不可删，拥有全部权限</span>
             @if (canSave)
             {
                 <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增角色</button>
@@ -32,10 +32,10 @@
                 @foreach (var item in data)
                 {
                     <tr>
-                        <td style="color:#94a3b8;">@item.Sort</td>
+                        <td style="color:var(--wsy-text-dim);">@item.Sort</td>
                         <td><strong>@item.RoleName</strong></td>
-                        <td><code style="color:#2563eb;">@item.RoleCode</code></td>
-                        <td style="font-size:12.5px;color:#475569;">@item.Remark</td>
+                        <td><code style="color:var(--wsy-primary);">@item.RoleCode</code></td>
+                        <td style="font-size:12.5px;color:var(--wsy-text-soft);">@item.Remark</td>
                         <td>
                             @if (item.Status == 1)
                             {
@@ -75,7 +75,7 @@
             <div class="modal-body">
                 <input type="hidden" id="roleId" value="0" />
                 <div class="mb-3">
-                    <label class="form-label"><span style="color:#dc2626;">*</span> 角色名称</label>
+                    <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 角色名称</label>
                     <input type="text" class="form-control" id="roleName" maxlength="50" placeholder="例如：车间主任" />
                 </div>
                 <div class="row">
@@ -125,7 +125,7 @@
             <div class="modal-body">
                 <input type="hidden" id="grantRoleId" value="0" />
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div style="font-size:12.5px;color:#64748b;">
+                    <div style="font-size:12.5px;color:var(--wsy-muted);">
                         勾选菜单决定左侧能看到什么，勾选按钮决定页面里能点什么。
                     </div>
                     <div>
@@ -164,8 +164,8 @@
                                       + '<input class="form-check-input menu-check" type="checkbox" value="' + menu.id + '" data-id="' + menu.id + '" />'
                                       + '<span class="form-check-label" style="font-size:13px;">'
                                       + wsy.escape(menu.name)
-                                      + (menu.type === 2 ? ' <span style="color:#94a3b8;font-size:11px;">[按钮]</span>' : '')
-                                      + (menu.code ? ' <code style="color:#94a3b8;font-size:11px;">' + wsy.escape(menu.code) + '</code>' : '')
+                                      + (menu.type === 2 ? ' <span style="color:var(--wsy-text-dim);font-size:11px;">[按钮]</span>' : '')
+                                      + (menu.code ? ' <code style="color:var(--wsy-text-dim);font-size:11px;">' + wsy.escape(menu.code) + '</code>' : '')
                                       + '</span></label>';
 
                             node.innerHTML = label;

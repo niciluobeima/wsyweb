@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    环境监测系统 · 前端通用脚本
    只依赖原生 fetch，不引 jQuery。所有接口都返回 {code,message,data}。
    ========================================================= */
@@ -212,7 +212,234 @@
                 }
             }
         }
+
+        // 左侧导航分类的展开/收起。
+        // 规则：当前页所在分组一定展开（否则看不到自己在哪）；
+        //       其他分组按上次记住的状态，从没点过就默认收起。
+        (function initNavGroups() {
+            var groups = document.querySelectorAll('.wsy-nav-group[data-nav-key]');
+            if (!groups.length) return;
+
+            var KEY = 'wsy_nav_open';
+            var saved = {};
+            try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+
+            function persist() {
+                var map = {};
+                Array.prototype.forEach.call(groups, function (g) {
+                    map[g.getAttribute('data-nav-key')] = g.classList.contains('open') ? 1 : 0;
+                });
+                try { localStorage.setItem(KEY, JSON.stringify(map)); } catch (e) { }
+            }
+
+            Array.prototype.forEach.call(groups, function (g) {
+                var key = g.getAttribute('data-nav-key');
+                var isCurrent = !!g.querySelector('.wsy-nav-item.active');
+                g.classList.toggle('open', isCurrent ? true : saved[key] === 1);
+
+                // 分类配了 Url 时渲染成 <a>，展开状态跟着页面走，不需要点击切换
+                var head = g.querySelector('.wsy-nav-toggle');
+                if (!head) return;
+
+                head.addEventListener('click', function () {
+                    // 侧边栏收起时点分类：先把侧边栏展开，否则展开了也看不见内容
+                    if (document.body.classList.contains('sidebar-collapsed')) {
+                        document.body.classList.remove('sidebar-collapsed');
+                        try { localStorage.setItem('wsy_sidebar_collapsed', '0'); } catch (e) { }
+                    }
+                    g.classList.toggle('open');
+                    persist();
+                });
+            });
+        })();
+
+        // 顶部多页签。思路跟 RuoYi 的 tags-view 一样：
+        // 访问过的页面排成一排，点一下切过去，× 关掉，状态存 sessionStorage（关浏览器就清空）。
+        // 服务端不参与，所以切页签不会触发新的页面渲染逻辑。
+        (function initTabs() {
+            var wrap = document.getElementById('wsyTabsScroll');
+            if (!wrap) return;
+
+            var KEY = 'wsy_tabs';
+            var HOME = '/Home/Index';
+            var MAX_TABS = 12;
+
+            var curUrl = location.pathname;
+            var curTitle = document.body.getAttribute('data-page-title') || document.title || '未命名页面';
+
+            var menuEl = document.getElementById('wsyTabsMenu');
+            var moreBtn = document.getElementById('wsyTabsMore');
+
+            var tabs = loadTabs();
+
+            // 当前页入列：同一个地址只保留一个，标题以最新的为准
+            var idx = indexOfTab(curUrl);
+            if (idx >= 0) {
+                tabs[idx].title = curTitle;
+            } else {
+                tabs.push({ url: curUrl, title: curTitle });
+            }
+
+            // 开了太多就把最早的挤掉（当前页永远不挤）
+            while (tabs.length > MAX_TABS) {
+                var drop = -1;
+                for (var i = 0; i < tabs.length; i++) {
+                    if (tabs[i].url !== curUrl) { drop = i; break; }
+                }
+                if (drop < 0) break;
+                tabs.splice(drop, 1);
+            }
+
+            saveTabs();
+            render();
+
+            if (moreBtn && menuEl) {
+                moreBtn.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    menuEl.classList.toggle('show');
+                });
+
+                document.addEventListener('click', function () {
+                    menuEl.classList.remove('show');
+                });
+
+                menuEl.addEventListener('click', function (ev) {
+                    var act = ev.target.getAttribute('data-act');
+                    if (!act) return;
+                    menuEl.classList.remove('show');
+
+                    if (act === 'close-current') {
+                        closeTab(curUrl);
+                    } else if (act === 'close-others') {
+                        var keep = null;
+                        for (var i = 0; i < tabs.length; i++) {
+                            if (tabs[i].url === curUrl) { keep = tabs[i]; break; }
+                        }
+                        tabs = keep ? [keep] : [{ url: curUrl, title: curTitle }];
+                        saveTabs();
+                        render();
+                    } else if (act === 'close-all') {
+                        tabs = [];
+                        saveTabs();
+                        location.href = HOME;
+                    }
+                });
+            }
+
+            /* ---------------- 内部函数 ---------------- */
+
+            function loadTabs() {
+                try {
+                    var arr = JSON.parse(sessionStorage.getItem(KEY) || '[]');
+                    return Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function saveTabs() {
+                try { sessionStorage.setItem(KEY, JSON.stringify(tabs)); } catch (e) { }
+            }
+
+            function indexOfTab(url) {
+                for (var i = 0; i < tabs.length; i++) {
+                    if (tabs[i].url === url) return i;
+                }
+                return -1;
+            }
+
+            function render() {
+                wrap.innerHTML = '';
+
+                tabs.forEach(function (t) {
+                    var a = document.createElement('a');
+                    a.className = 'wsy-tab' + (t.url === curUrl ? ' active' : '');
+                    a.href = t.url;
+                    a.title = t.title;
+
+                    var label = document.createElement('span');
+                    label.textContent = t.title;
+                    a.appendChild(label);
+
+                    var x = document.createElement('i');
+                    x.className = 'bi bi-x wsy-tab-close';
+                    x.title = '关闭';
+                    x.addEventListener('click', function (ev) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        closeTab(t.url);
+                    });
+                    a.appendChild(x);
+
+                    wrap.appendChild(a);
+                });
+
+                // 页签多了要保证当前页在可视范围内，否则不知道自己停在哪
+                var act = wrap.querySelector('.wsy-tab.active');
+                if (act && act.scrollIntoView) {
+                    act.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }
+            }
+
+            function closeTab(url) {
+                var i = indexOfTab(url);
+                if (i < 0) return;
+
+                tabs.splice(i, 1);
+                saveTabs();
+
+                if (url !== curUrl) {
+                    render();
+                    return;
+                }
+
+                // 关掉的正是当前页：先往右找，再往左找，都没有就回首页。
+                // 不能留在空白页 —— 最后一个页签关掉也要落到一个真实存在的页面。
+                var next = tabs[i] || tabs[i - 1];
+                location.href = next ? next.url : HOME;
+            }
+        })();
     });
+
+    /* =====================================================
+       主题切换（深色 / 浅色）
+       - 颜色全部由 site.css 的 :root 与 html[data-theme=dark] 两套变量控制
+       - 选择存 localStorage，_Layout.cshtml 的 head 里有内联脚本先读一次防闪白
+       - 这里只负责点击切换和图标同步
+       ===================================================== */
+    (function () {
+        var root = document.documentElement;
+        var KEY = 'wsy-theme';
+
+        function syncIcon(theme) {
+            var icon = document.getElementById('themeIcon');
+            if (!icon) return;
+            // 浅色时显示月亮（点了变深色），深色时显示太阳（点了变浅色）
+            icon.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+        }
+
+        function current() {
+            return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        }
+
+        function apply(theme) {
+            if (theme === 'dark') root.setAttribute('data-theme', 'dark');
+            else root.removeAttribute('data-theme');
+            syncIcon(theme);
+        }
+
+        // 首次进入：head 里已经设过属性，这里只同步图标
+        apply(current());
+
+        var btn = document.getElementById('themeToggle');
+        if (btn) {
+            btn.addEventListener('click', function () {
+                var next = current() === 'dark' ? 'light' : 'dark';
+                apply(next);
+                try { localStorage.setItem(KEY, next); } catch (e) { }
+            });
+        }
+    })();
 
     window.wsy = wsy;
 

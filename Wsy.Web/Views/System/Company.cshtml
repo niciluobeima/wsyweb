@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "企业信息";
     var company = ViewBag.Data as Wsy.Domain.Entitys.System.SYS_Company ?? new Wsy.Domain.Entitys.System.SYS_Company();
     bool canSave = Can("company:save");
@@ -86,10 +86,10 @@
             <div class="wsy-card-head">
                 <h3 class="wsy-card-title"><i class="bi bi-info-circle"></i>说明</h3>
             </div>
-            <div class="wsy-card-body" style="font-size:13px;color:#475569;line-height:1.9;">
+            <div class="wsy-card-body" style="font-size:13px;color:var(--wsy-text-soft);line-height:1.9;">
                 <p style="margin-bottom:10px;">本系统为单企业部署模式，这里维护的信息用于前台展示。</p>
                 <p style="margin-bottom:10px;">Logo 文件请放在站点 <code>Content/images/</code> 目录，然后填写相对路径，例如 <code>/Content/images/logo.png</code>。</p>
-                <p style="margin-bottom:0;color:#94a3b8;font-size:12.5px;">当前版本暂不支持在线上传图片，避免误传大文件影响部署包体积。</p>
+                <p style="margin-bottom:0;color:var(--wsy-text-dim);font-size:12.5px;">当前版本暂不支持在线上传图片，避免误传大文件影响部署包体积。</p>
             </div>
         </div>
     </div>

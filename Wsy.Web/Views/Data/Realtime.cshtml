@@ -1,4 +1,4 @@
-@using Wsy.Common.DtoModel
+﻿@using Wsy.Common.DtoModel
 @{
     ViewBag.Title = "实时数据";
     var query = ViewBag.Query as DeviceQuery ?? new DeviceQuery();
@@ -10,7 +10,7 @@
     <div class="wsy-card-body">
         <div class="wsy-filter">
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">区域</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">区域</label>
                 <select class="form-select form-select-sm" id="filterArea">
                     <option value="">全部区域</option>
                     @foreach (var area in areas)
@@ -20,7 +20,7 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">设备型号</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">设备型号</label>
                 <select class="form-select form-select-sm" id="filterType">
                     <option value="">全部型号</option>
                     @foreach (var type in deviceTypes)
@@ -30,7 +30,7 @@
                 </select>
             </div>
             <div>
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">在线状态</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">在线状态</label>
                 <select class="form-select form-select-sm" id="filterOnline">
                     <option value="">全部</option>
                     <option value="1" @(query.OnlineStatus == 1 ? "selected" : "")>在线</option>
@@ -38,7 +38,7 @@
                 </select>
             </div>
             <div style="flex:1 1 200px;">
-                <label class="form-label" style="font-size:12.5px;color:#64748b;margin-bottom:3px;">关键字</label>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">关键字</label>
                 <input type="text" class="form-control form-control-sm" id="filterKeyword" placeholder="设备名称 / 编号 / 位置" value="@query.Keyword" />
             </div>
             <div>
@@ -53,7 +53,7 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-broadcast"></i>实时监测数据</h3>
         <div class="d-flex align-items-center gap-2">
-            <span style="font-size:12px;color:#94a3b8;">最后刷新：<span id="lastRefresh">--</span></span>
+            <span style="font-size:12px;color:var(--wsy-text-dim);">最后刷新：<span id="lastRefresh">--</span></span>
             <div class="form-check form-switch" style="margin:0;">
                 <input class="form-check-input" type="checkbox" id="autoRefresh" checked />
                 <label class="form-check-label" for="autoRefresh" style="font-size:12.5px;">自动刷新</label>
@@ -66,6 +66,24 @@
         </div>
     </div>
 </div>
+
+    <style>
+        /* 人工值标记：仅用于展示历史遗留的人工值（修改数据入口已移除，改值走设备管理「下发」） */
+        .wsy-metric { position: relative; }
+        .wsy-metric.manual { box-shadow: inset 0 0 0 1px var(--wsy-warn); }
+        .wsy-manual-tag {
+            position: absolute;
+            top: 4px;
+            right: 5px;
+            font-size: 10px;
+            line-height: 1;
+            padding: 2px 4px;
+            border-radius: 4px;
+            color: var(--wsy-warn);
+            background: var(--wsy-tint-amber);
+            font-weight: 600;
+        }
+    </style>
 
 @section scripts {
     <script>
@@ -100,12 +118,16 @@
                     (device.items || []).forEach(function (item) {
                         var digits = item.decimalDigits === undefined ? 1 : item.decimalDigits;
                         var value = (item.value === null || item.value === undefined) ? '--' : Number(item.value).toFixed(digits);
-                        items += '<div class="wsy-metric' + (item.isAlarm ? ' alarm' : '') + '" title="'
+                        items += '<div class="wsy-metric' + (item.isAlarm ? ' alarm' : '')
+                              + (item.isManual ? ' manual' : '')
+                              + ' title="'
                               + '正常范围 ' + (item.minValue === null ? '—' : item.minValue) + ' ~ ' + (item.maxValue === null ? '—' : item.maxValue)
+                              + (item.isManual ? '，当前是人工值（按上传频率自动恢复实测）' : '')
                               + '">'
                               + '<div class="wsy-metric-name">'
-                              + (item.icon ? '<i class="' + wsy.escape(item.icon) + '" style="color:#94a3b8;margin-right:4px;"></i>' : '')
-                              + wsy.escape(item.typeName) + '</div>'
+                              + wsy.escape(item.typeName)
+                              + (item.isManual ? '<span class="wsy-manual-tag">人工</span>' : '')
+                              + '</div>'
                               + '<div class="wsy-metric-value">' + value
                               + '<span class="wsy-metric-unit">' + wsy.escape(item.unit) + '</span></div>'
                               + '</div>';
@@ -177,6 +199,7 @@
             document.getElementById('autoRefresh').addEventListener('change', function () {
                 if (this.checked) startTimer(); else stopTimer();
             });
+
 
             load();
             startTimer();

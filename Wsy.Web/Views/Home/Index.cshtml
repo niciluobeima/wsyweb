@@ -1,9 +1,10 @@
-@using Wsy.Common.DtoModel
+﻿@using Wsy.Common.DtoModel
 @{
     ViewBag.Title = "首页概览";
     var stat = ViewBag.Stat as OverviewStatView ?? new OverviewStatView();
     var realtime = ViewBag.Realtime as List<DeviceRealtimeView> ?? new List<DeviceRealtimeView>();
     var alarms = ViewBag.RecentAlarms as List<AlarmListView> ?? new List<AlarmListView>();
+    var pendingAlarms = ViewBag.PendingAlarms as List<AlarmListView> ?? new List<AlarmListView>();
 }
 
 <div class="wsy-stat-grid">
@@ -17,7 +18,7 @@
     <div class="wsy-stat">
         <div class="wsy-stat-icon green"><i class="bi bi-wifi"></i></div>
         <div class="wsy-stat-meta">
-            <div class="wsy-stat-value"><span id="statOnline">@stat.DeviceOnline</span><span style="font-size:14px;color:#6b7280;font-weight:400;"> / @stat.OnlineRate%</span></div>
+            <div class="wsy-stat-value"><span id="statOnline">@stat.DeviceOnline</span><span style="font-size:14px;color:var(--wsy-muted);font-weight:400;"> / @stat.OnlineRate%</span></div>
             <div class="wsy-stat-label">在线设备</div>
         </div>
     </div>
@@ -37,11 +38,32 @@
     </div>
 </div>
 
-<div class="wsy-card">
+@if (pendingAlarms.Count > 0)
+{
+    <div class="wsy-pending">
+        <div class="wsy-pending-head">
+            <span class="wsy-pending-title">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                有 @pendingAlarms.Count 条报警待处理
+            </span>
+            <a href="/Alarm/Index?status=0" class="btn btn-sm btn-outline-danger">去处理</a>
+        </div>
+        @foreach (var a in pendingAlarms)
+        {
+            <div class="wsy-pending-item">
+                <span class="wsy-pending-device">@a.DeviceName</span>
+                <span class="wsy-pending-content">@a.AlarmContent</span>
+                <span class="wsy-pending-time">@a.AlarmTime.ToString("MM-dd HH:mm")</span>
+            </div>
+        }
+    </div>
+}
+
+<div class="wsy-card home-realtime">
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-broadcast"></i>实时监测</h3>
         <div class="d-flex align-items-center gap-2">
-            <span style="font-size:12px;color:#94a3b8;">每 3 秒自动刷新</span>
+            <span style="font-size:12px;color:var(--wsy-muted);">每 3 秒自动刷新</span>
             <a href="/Data/Realtime" class="btn btn-sm btn-outline-secondary">查看全部</a>
         </div>
     </div>
@@ -61,7 +83,7 @@
                     <div class="wsy-device @(device.AlarmCount > 0 ? "alarm" : "") @(device.OnlineStatus == 1 ? "" : "offline")">
                         <div class="wsy-device-head">
                             <div style="min-width:0;">
-                                <h4 class="wsy-device-name">
+                                <h4 class="wsy-device-name" title="@device.DeviceName">
                                     <span class="wsy-dot @(device.OnlineStatus == 1 ? "online" : "offline")"></span>
                                     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@device.DeviceName</span>
                                 </h4>
@@ -132,7 +154,7 @@
                     @foreach (var item in alarms)
                     {
                         <tr>
-                            <td style="white-space:nowrap;color:#6b7280;">@item.AlarmTime.ToString("MM-dd HH:mm")</td>
+                            <td style="white-space:nowrap;color:var(--wsy-muted);">@item.AlarmTime.ToString("MM-dd HH:mm")</td>
                             <td>@item.DeviceName</td>
                             <td>@item.TypeName</td>
                             <td>@item.AlarmContent</td>
@@ -195,7 +217,6 @@
                         var value = (item.value === null || item.value === undefined) ? '--' : Number(item.value).toFixed(digits);
                         items += '<div class="wsy-metric' + (item.isAlarm ? ' alarm' : '') + '">'
                               + '<div class="wsy-metric-name">'
-                              + (item.icon ? '<i class="' + wsy.escape(item.icon) + '" style="color:#94a3b8;margin-right:4px;"></i>' : '')
                               + wsy.escape(item.typeName) + '</div>'
                               + '<div class="wsy-metric-value">' + value
                               + '<span class="wsy-metric-unit">' + wsy.escape(item.unit) + '</span></div>'
@@ -214,7 +235,7 @@
 
                     html += '<div class="' + cls + '">'
                          + '<div class="wsy-device-head"><div style="min-width:0;">'
-                         + '<h4 class="wsy-device-name"><span class="wsy-dot ' + (device.onlineStatus === 1 ? 'online' : 'offline') + '"></span>'
+                         + '<h4 class="wsy-device-name" title="' + wsy.escape(device.deviceName) + '"><span class="wsy-dot ' + (device.onlineStatus === 1 ? 'online' : 'offline') + '"></span>'
                          + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + wsy.escape(device.deviceName) + '</span></h4>'
                          + '<div class="wsy-device-sub">' + wsy.escape(device.areaName || '未分区')
                          + (device.installAddress ? ' · ' + wsy.escape(device.installAddress) : '') + '</div>'

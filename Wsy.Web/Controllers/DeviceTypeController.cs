@@ -19,12 +19,6 @@ namespace Wsy.Web.Controllers
             return View();
         }
 
-        [HttpGet]
-        public ActionResult List()
-        {
-            return Ok(MonitorService.GetDeviceTypes(false));
-        }
-
         /// <summary>取型号详情 + 已勾选的监测类型 Id。</summary>
         [HttpGet]
         public ActionResult Get(int id)

@@ -22,11 +22,13 @@ namespace Wsy.Api.Controllers;
 public class BoxDataController : ControllerBase
 {
     private readonly CollectService _collect;
+    private readonly DeviceCommandService _command;
     private readonly ILogger<BoxDataController> _logger;
 
-    public BoxDataController(CollectService collect, ILogger<BoxDataController> logger)
+    public BoxDataController(CollectService collect, DeviceCommandService command, ILogger<BoxDataController> logger)
     {
         _collect = collect;
+        _command = command;
         _logger = logger;
     }
 
@@ -130,21 +132,117 @@ public class BoxDataController : ControllerBase
     {
         var result = await _collect.ProcessAsync(items);
 
-        var body = new
+        var body = new Dictionary<string, object?>
         {
-            success = result.Success,
-            message = result.Message,
-            accepted = result.Accepted,
-            ignored = result.Ignored,
-            alarms = result.Alarms,
-            details = result.Details,
-            retry = result.ServerError
+            ["success"] = result.Success,
+            ["message"] = result.Message,
+            ["accepted"] = result.Accepted,
+            ["ignored"] = result.Ignored,
+            ["alarms"] = result.Alarms,
+            ["recovered"] = result.Recovered,
+            ["details"] = result.Details,
+            ["retry"] = result.ServerError
         };
+
+        // 顺手把待执行指令捎带回去：设备本来就要读这次响应，不用再发一个请求。
+        // 只在成功（HTTP 200）且能定位到唯一设备时捎带 —— 400/503 设备会重发，
+        // 重发时再带一遍指令会导致同一条指令被执行多次。
+        if (result.Success)
+        {
+            string? deviceNo = items.Where(x => !string.IsNullOrWhiteSpace(x.BN))
+                                    .Select(x => x.BN)
+                                    .Distinct()
+                                    .Count() == 1
+                ? items.First(x => !string.IsNullOrWhiteSpace(x.BN)).BN
+                : null;
+
+            if (!string.IsNullOrWhiteSpace(deviceNo))
+            {
+                var cmd = await _command.TakeAsync(deviceNo!);
+                if (cmd != null)
+                {
+                    AppendCommand(body, cmd);
+                }
+            }
+        }
 
         if (result.ServerError) return StatusCode(StatusCodes.Status503ServiceUnavailable, body);
         if (!result.Success) return BadRequest(body);
 
         return Ok(body);
+    }
+
+    /// <summary>
+    /// 把指令塞进响应体。字段名故意用单字母：
+    /// 固件是 8051，解析越省事越好，只要在响应里找 "i": 和 "v":" 就够，不用 JSON 库。
+    ///   i = 指令 Id（回执时要带回来）
+    ///   t = 类型，s = 固定显示值，c = 恢复实测
+    ///   v = 值，如 "25.5|60.0"
+    ///   x = 有效秒数，设备从收到那一刻开始计时
+    /// </summary>
+    private static void AppendCommand(Dictionary<string, object?> body, DeviceCommandService.CommandRow cmd)
+    {
+        body["i"] = cmd.Id;
+        body["t"] = cmd.CommandType == "clear" ? "c" : "s";
+        body["v"] = cmd.Payload ?? "";
+        body["x"] = cmd.TtlSeconds;
+    }
+
+    /// <summary>
+    /// 单独取指令。给两种固件用：
+    ///   · 读不到上报响应体的（很多 DTU 的 HTTP 模式只上报不回读）
+    ///   · 上报周期很长、希望指令尽快生效的（可以单独高频轮询这一个接口）
+    /// </summary>
+    [HttpGet("cmd")]
+    public async Task<IActionResult> GetCommand([FromQuery] string? bn)
+    {
+        if (string.IsNullOrWhiteSpace(bn))
+        {
+            return BadRequest(new { success = false, message = "缺少 bn（设备编号）" });
+        }
+
+        var cmd = await _command.TakeAsync(bn!);
+        if (cmd == null)
+        {
+            return Ok(new { success = true, message = "没有待执行指令" });
+        }
+
+        var body = new Dictionary<string, object?> { ["success"] = true };
+        AppendCommand(body, cmd);
+        return Ok(body);
+    }
+
+    /// <summary>
+    /// 设备执行完回执。不强制要求，但强烈建议接上：
+    /// 不接的话后台只能看到「已下发」，永远不知道设备到底执没执行。
+    /// </summary>
+    [HttpPost("ack")]
+    public async Task<IActionResult> Ack([FromBody] JsonElement body)
+    {
+        try
+        {
+            string? bn = GetString(body, "bn") ?? GetString(body, "BN");
+            long id = GetLong(body, "i") ?? GetLong(body, "id") ?? 0;
+            bool ok = GetLong(body, "ok") is long v ? v == 1 : true;
+            string? msg = GetString(body, "msg");
+
+            if (string.IsNullOrWhiteSpace(bn) || id <= 0)
+            {
+                return BadRequest(new { success = false, message = "缺少 bn 或 i（指令 Id）" });
+            }
+
+            bool done = await _command.AckAsync(bn!, id, ok, msg);
+            return Ok(new
+            {
+                success = done,
+                message = done ? "回执已记录" : "没找到这条指令，可能已被新指令覆盖或已过期"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "回执报文解析失败");
+            return BadRequest(new { success = false, message = "报文格式不正确：" + ex.Message });
+        }
     }
 
     /// <summary>GET 用于现场调试：浏览器直接打开能确认服务活着。</summary>
@@ -200,8 +298,20 @@ public class BoxDataController : ControllerBase
         };
     }
 
-    private static decimal ReadDecimal(JsonElement node)
+    /// <summary>取整数字段，数字和字符串两种写法都认（固件里数字常被引号包起来）。</summary>
+    private static long? GetLong(JsonElement node, string name)
     {
+        JsonElement value;
+        if (!node.TryGetProperty(name, out value)) return null;
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long n)) return n;
+
+        if (value.ValueKind == JsonValueKind.String && long.TryParse(value.GetString(), out long m)) return m;
+
+        return null;
+    }
+
+    private static decimal ReadDecimal(JsonElement node)    {
         decimal value;
 
         if (node.ValueKind == JsonValueKind.Number && node.TryGetDecimal(out value)) return value;

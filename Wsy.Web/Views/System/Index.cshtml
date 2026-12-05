@@ -1,8 +1,24 @@
-@using Wsy.Common.DtoModel
+﻿@using Wsy.Common.DtoModel
 @{
     ViewBag.Title = "系统设置";
     var stat = ViewBag.Stat as OverviewStatView ?? new OverviewStatView();
-    var logs = ViewBag.LastLogins as List<Wsy.Domain.Entitys.System.SYS_LoginLog> ?? new List<Wsy.Domain.Entitys.System.SYS_LoginLog>();
+    var ov = ViewBag.Overview as SystemOverviewView ?? new SystemOverviewView();
+    var beats = ViewBag.Heartbeats as List<TaskHeartbeatStatus> ?? new List<TaskHeartbeatStatus>();
+
+}
+
+@functions {
+    // 心跳等级 → 颜色（和首页同一套规则：0 正常 1 延迟 2 异常 3 未运行）
+    string HbColor(int level)
+    {
+        switch (level)
+        {
+            case 0: return "var(--wsy-success)";
+            case 1: return "var(--wsy-warn)";
+            case 2: return "var(--wsy-danger)";
+            default: return "var(--wsy-muted)";
+        }
+    }
 }
 
 <div class="wsy-stat-grid">
@@ -23,7 +39,7 @@
     <div class="wsy-stat">
         <div class="wsy-stat-icon amber"><i class="bi bi-cpu"></i></div>
         <div class="wsy-stat-meta">
-            <div class="wsy-stat-value">@stat.DeviceTotal</div>
+            <div class="wsy-stat-value">@ov.DeviceCount</div>
             <div class="wsy-stat-label">监测设备</div>
         </div>
     </div>
@@ -34,10 +50,105 @@
             <div class="wsy-stat-label">监测类型</div>
         </div>
     </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon blue"><i class="bi bi-archive"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@ov.HistoryCount.ToString("N0")</div>
+            <div class="wsy-stat-label">历史数据（行）</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon red"><i class="bi bi-bell"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@ov.AlarmCount</div>
+            <div class="wsy-stat-label">报警记录</div>
+        </div>
+    </div>
+    <div class="wsy-stat">
+        <div class="wsy-stat-icon green"><i class="bi bi-hdd"></i></div>
+        <div class="wsy-stat-meta">
+            <div class="wsy-stat-value">@ov.DbSizeMB<span style="font-size:12px;color:var(--wsy-muted);"> MB</span></div>
+            <div class="wsy-stat-label">数据库</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="wsy-card h-100">
+            <div class="wsy-card-head">
+                <h3 class="wsy-card-title"><i class="bi bi-activity"></i>服务状态</h3>
+            </div>
+            <div class="wsy-card-body">
+                @if (beats.Count == 0)
+                {
+                    <div class="wsy-empty"><i class="bi bi-activity"></i>还没有心跳记录</div>
+                }
+                else
+                {
+                    foreach (var hb in beats)
+                    {
+                        <div class="d-flex justify-content-between align-items-center"
+                             style="padding:8px 0;border-bottom:1px solid var(--wsy-border);">
+                            <div style="min-width:0;">
+                                <span style="display:inline-block;width:7px;height:7px;border-radius:50%;
+                                             background:@HbColor(hb.Level);margin-right:8px;vertical-align:middle;"></span>
+                                <strong style="font-size:13px;color:var(--wsy-text);">@hb.TaskName</strong>
+                                @if (!string.IsNullOrEmpty(hb.Message))
+                                {
+                                    <div style="font-size:11.5px;color:var(--wsy-danger);margin-left:15px;
+                                                overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                                         title="@hb.Message">@hb.Message</div>
+                                }
+                            </div>
+                            <div style="text-align:right;flex-shrink:0;margin-left:12px;">
+                                <span style="color:@HbColor(hb.Level);font-weight:600;font-size:12.5px;">@hb.StatusText</span>
+                                <span style="color:var(--wsy-muted);font-size:12px;margin-left:8px;">@hb.LastRunText</span>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="wsy-card h-100">
+            <div class="wsy-card-head">
+                <h3 class="wsy-card-title"><i class="bi bi-pc-display"></i>运行环境</h3>
+            </div>
+            <div class="wsy-card-body p-0">
+                <table class="wsy-table" style="font-size:13px;">
+                    <tr>
+                        <td style="width:96px;color:var(--wsy-muted);">操作系统</td>
+                        <td>@ViewBag.OsVersion</td>
+                    </tr>
+                    <tr>
+                        <td style="color:var(--wsy-muted);">运行框架</td>
+                        <td>.NET Framework @ViewBag.RuntimeVersion</td>
+                    </tr>
+                    <tr>
+                        <td style="color:var(--wsy-muted);">数据库</td>
+                        <td>MySQL @ov.MySqlVersion</td>
+                    </tr>
+                    <tr>
+                        <td style="color:var(--wsy-muted);">进程启动</td>
+                        <td>
+                            @ViewBag.ProcessStart
+                            @if (!string.IsNullOrEmpty(ViewBag.Uptime as string))
+                            {
+                                <span style="color:var(--wsy-muted);font-size:12px;">（已运行 @ViewBag.Uptime）</span>
+                            }
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div class="row">
-    <div class="col-lg-7">
+    <div class="col-12">
         <div class="wsy-card">
             <div class="wsy-card-head">
                 <h3 class="wsy-card-title"><i class="bi bi-grid"></i>管理入口</h3>
@@ -45,39 +156,39 @@
             <div class="wsy-card-body">
                 <div class="row g-2">
                     <div class="col-md-4 col-6">
-                        <a href="/System/Users" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
-                            <i class="bi bi-people" style="font-size:20px;color:#2563eb;"></i>
-                            <div style="font-size:13.5px;margin-top:6px;">用户管理</div>
+                        <a href="/System/Users" class="d-block p-4 text-decoration-none" style="border:1px solid var(--wsy-border);border-radius:8px;color:var(--wsy-text);">
+                            <i class="bi bi-people" style="font-size:26px;color:var(--wsy-primary);"></i>
+                            <div style="font-size:14.5px;margin-top:8px;">用户管理</div>
                         </a>
                     </div>
                     <div class="col-md-4 col-6">
-                        <a href="/System/Roles" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
-                            <i class="bi bi-shield-lock" style="font-size:20px;color:#16a34a;"></i>
-                            <div style="font-size:13.5px;margin-top:6px;">角色权限</div>
+                        <a href="/System/Roles" class="d-block p-4 text-decoration-none" style="border:1px solid var(--wsy-border);border-radius:8px;color:var(--wsy-text);">
+                            <i class="bi bi-shield-lock" style="font-size:26px;color:var(--wsy-success);"></i>
+                            <div style="font-size:14.5px;margin-top:8px;">角色权限</div>
                         </a>
                     </div>
                     <div class="col-md-4 col-6">
-                        <a href="/System/Menus" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
-                            <i class="bi bi-list-check" style="font-size:20px;color:#d97706;"></i>
-                            <div style="font-size:13.5px;margin-top:6px;">菜单管理</div>
+                        <a href="/System/Menus" class="d-block p-4 text-decoration-none" style="border:1px solid var(--wsy-border);border-radius:8px;color:var(--wsy-text);">
+                            <i class="bi bi-list-check" style="font-size:26px;color:var(--wsy-warn);"></i>
+                            <div style="font-size:14.5px;margin-top:8px;">菜单管理</div>
                         </a>
                     </div>
                     <div class="col-md-4 col-6">
-                        <a href="/System/Company" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
-                            <i class="bi bi-building" style="font-size:20px;color:#7c3aed;"></i>
-                            <div style="font-size:13.5px;margin-top:6px;">企业信息</div>
+                        <a href="/System/Company" class="d-block p-4 text-decoration-none" style="border:1px solid var(--wsy-border);border-radius:8px;color:var(--wsy-text);">
+                            <i class="bi bi-building" style="font-size:26px;color:#7c3aed;"></i>
+                            <div style="font-size:14.5px;margin-top:8px;">企业信息</div>
                         </a>
                     </div>
                     <div class="col-md-4 col-6">
-                        <a href="/System/Config" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
-                            <i class="bi bi-sliders" style="font-size:20px;color:#0891b2;"></i>
-                            <div style="font-size:13.5px;margin-top:6px;">参数配置</div>
+                        <a href="/System/Config" class="d-block p-4 text-decoration-none" style="border:1px solid var(--wsy-border);border-radius:8px;color:var(--wsy-text);">
+                            <i class="bi bi-sliders" style="font-size:26px;color:#0891b2;"></i>
+                            <div style="font-size:14.5px;margin-top:8px;">参数配置</div>
                         </a>
                     </div>
                     <div class="col-md-4 col-6">
-                        <a href="/System/LoginLogs" class="d-block p-3 text-decoration-none" style="border:1px solid #e5e7eb;border-radius:8px;color:#1f2937;">
-                            <i class="bi bi-journal-text" style="font-size:20px;color:#dc2626;"></i>
-                            <div style="font-size:13.5px;margin-top:6px;">登录日志</div>
+                        <a href="/System/LoginLogs" class="d-block p-4 text-decoration-none" style="border:1px solid var(--wsy-border);border-radius:8px;color:var(--wsy-text);">
+                            <i class="bi bi-journal-text" style="font-size:26px;color:var(--wsy-danger);"></i>
+                            <div style="font-size:14.5px;margin-top:8px;">登录日志</div>
                         </a>
                     </div>
                 </div>
@@ -85,44 +196,4 @@
         </div>
     </div>
 
-    <div class="col-lg-5">
-        <div class="wsy-card">
-            <div class="wsy-card-head">
-                <h3 class="wsy-card-title"><i class="bi bi-clock-history"></i>最近登录</h3>
-                <a href="/System/LoginLogs" class="wsy-link-btn">全部</a>
-            </div>
-            <div class="wsy-card-body p-0">
-                @if (logs.Count == 0)
-                {
-                    <div class="wsy-empty"><i class="bi bi-inbox"></i>暂无记录</div>
-                }
-                else
-                {
-                    <table class="wsy-table">
-                        <thead><tr><th>时间</th><th>账号</th><th>IP</th><th>结果</th></tr></thead>
-                        <tbody>
-                            @foreach (var log in logs)
-                            {
-                                <tr>
-                                    <td style="font-size:12.5px;color:#6b7280;white-space:nowrap;">@log.LoginTime.ToString("MM-dd HH:mm")</td>
-                                    <td>@log.UserName</td>
-                                    <td style="font-size:12.5px;color:#6b7280;">@log.Ip</td>
-                                    <td>
-                                        @if (log.IsSuccess)
-                                        {
-                                            <span class="wsy-tag green">成功</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="wsy-tag red">失败</span>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                }
-            </div>
-        </div>
-    </div>
 </div>

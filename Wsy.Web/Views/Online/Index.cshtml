@@ -1,0 +1,365 @@
+﻿@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "在线记录";
+    var devices = ViewBag.Devices as List<DeviceListView> ?? new List<DeviceListView>();
+    var summary = ViewBag.Summary as List<DeviceOnlineSummaryView> ?? new List<DeviceOnlineSummaryView>();
+    var record = Model as OnlineRecordView;
+    int currentId = (int)(ViewBag.CurrentDeviceId ?? 0);
+    int days = (int)(ViewBag.Days ?? 7);
+    DateTime beginTime = ViewBag.BeginTime == null ? DateTime.MinValue : (DateTime)ViewBag.BeginTime;
+
+    // Razor 表达式里直接写 ?. 会被当成三元运算符解析失败，统一在这里先算好
+    var curDevice = devices.FirstOrDefault(x => x.Id == currentId);
+    bool curOnline = curDevice != null && curDevice.OnlineStatus == 1;
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div style="flex:1 1 240px;">
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">设备</label>
+                <select class="form-select form-select-sm" id="filterDevice">
+                    @foreach (var d in devices)
+                    {
+                        <option value="@d.Id" @(d.Id == currentId ? "selected" : "")>@d.DeviceName（@d.DeviceNo）</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">时间范围</label>
+                <select class="form-select form-select-sm" id="filterDays">
+                    <option value="1" @(days == 1 ? "selected" : "")>最近 24 小时</option>
+                    <option value="7" @(days == 7 ? "selected" : "")>最近 7 天</option>
+                    <option value="30" @(days == 30 ? "selected" : "")>最近 30 天</option>
+                    <option value="90" @(days == 90 ? "selected" : "")>最近 90 天</option>
+                </select>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnQuery"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (summary.Count > 0)
+{
+    // 统计有几台有掉线（无记录的设备不算）
+    int badCount = 0;
+    foreach (var s in summary)
+    {
+        if (!s.NoRecords && s.OnlineRate < 99.5m) { badCount++; }
+    }
+
+    string sort = ViewBag.Sort as string ?? "no";
+    string sortText = sort == "rate" ? "按在线率从差到好排" : "按设备编号排列";
+
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-grid-3x3-gap"></i>全部设备在线总览</h3>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">
+                共 @summary.Count 台
+                @if (badCount > 0)
+                {
+                    <span style="color:var(--wsy-danger);">· @badCount 台有掉线</span>
+                }
+                · @sortText
+                <span style="display:inline-flex;border:1px solid var(--wsy-border);border-radius:6px;overflow:hidden;margin-left:8px;vertical-align:middle;">
+                    <a href="@Url.Action("Index", "Online", new { deviceId = ViewBag.CurrentDeviceId, days = ViewBag.Days, sort = "no" })"
+                       style="padding:3px 9px;font-size:12px;line-height:1.4;text-decoration:none;@(sort == "no" ? "background:var(--wsy-primary);color:#fff;" : "background:var(--wsy-card-bg);color:var(--wsy-text-soft);")">按编号</a>
+                    <a href="@Url.Action("Index", "Online", new { deviceId = ViewBag.CurrentDeviceId, days = ViewBag.Days, sort = "rate" })"
+                       style="padding:3px 9px;font-size:12px;line-height:1.4;text-decoration:none;border-left:1px solid var(--wsy-border);@(sort == "rate" ? "background:var(--wsy-primary);color:#fff;" : "background:var(--wsy-card-bg);color:var(--wsy-text-soft);")">按在线率</a>
+                </span>
+                <span style="margin-left:8px;">· 点一行看明细</span>
+            </span>
+        </div>
+        <div class="wsy-card-body p-0 online-summary-body" style="max-height:360px;overflow:auto;">
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th>设备</th>
+                        <th style="width:100px;">区域</th>
+                        <th style="width:74px;">当前</th>
+                        <th style="width:200px;">在线率</th>
+                        <th style="width:76px;">掉线</th>
+                        <th style="width:104px;">累计离线</th>
+                        <th style="width:112px;">最近掉线</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in summary)
+                    {
+                        string href = "/Online/Index?deviceId=" + s.DeviceId + "&days=" + days;
+                        string barColor = s.NoRecords
+                            ? "var(--wsy-text-soft)"
+                            : (s.OnlineRate >= 99.5m ? "var(--wsy-success)" : (s.OnlineRate >= 95m ? "var(--wsy-warn)" : "var(--wsy-danger)"));
+
+                        <tr class="online-row" data-href="@href" style="cursor:pointer;">
+                            <td>
+                                <div style="font-weight:500;">
+                                    @s.DeviceName
+                                    @if (!s.NoRecords && beginTime != DateTime.MinValue && s.StatBeginTime > beginTime.AddMinutes(1))
+                                    {
+                                        @* 说明这台设备只有部分时间有记录，在线率不是整段区间的 *@
+                                        <i class="bi bi-info-circle" style="color:var(--wsy-warn);font-size:11px;"
+                                           title="统计从 @s.StatBeginTime.ToString("MM-dd HH:mm") 开始（之前没有状态记录）"></i>
+                                    }
+                                </div>
+                                <div style="font-size:11.5px;color:var(--wsy-text-dim);">@s.DeviceNo</div>
+                            </td>
+                            <td style="color:var(--wsy-muted);">@(string.IsNullOrEmpty(s.AreaName) ? "—" : s.AreaName)</td>
+                            <td>
+                                @if (s.OnlineStatus == 1)
+                                {
+                                    <span class="wsy-tag green">在线</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag gray">离线</span>
+                                }
+                            </td>
+                            <td>
+                                @if (s.NoRecords)
+                                {
+                                    <span style="font-size:12.5px;color:var(--wsy-text-dim);">无记录</span>
+                                }
+                                else
+                                {
+                                    <div style="display:flex;align-items:center;gap:8px;">
+                                        <div style="flex:1;height:8px;background:var(--wsy-soft-bg);border-radius:4px;overflow:hidden;">
+                                            <div style="height:100%;width:@(s.OnlineRate)%;background:@barColor;border-radius:4px;"></div>
+                                        </div>
+                                        <span style="font-size:12.5px;color:var(--wsy-text-soft);white-space:nowrap;">@s.OnlineRate%</span>
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                @if (s.OfflineCount > 0)
+                                {
+                                    <span style="color:var(--wsy-danger);">@s.OfflineCount 次</span>
+                                }
+                                else
+                                {
+                                    <span style="color:var(--wsy-text-dim);">—</span>
+                                }
+                            </td>
+                            <td style="color:var(--wsy-text-soft);">@s.OfflineText</td>
+                            <td style="color:var(--wsy-muted);font-size:12.5px;">
+                                @(s.LastOfflineTime.HasValue ? s.LastOfflineTime.Value.ToString("MM-dd HH:mm") : "—")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (devices.Count == 0)
+{
+    <div class="wsy-card">
+        <div class="wsy-card-body" style="text-align:center;padding:60px 20px;color:var(--wsy-text-dim);">
+            还没有设备，请先到「设备管理」添加
+        </div>
+    </div>
+}
+else if (record == null)
+{
+    <div class="wsy-card">
+        <div class="wsy-card-body" style="text-align:center;padding:60px 20px;color:var(--wsy-text-dim);">
+            暂无该设备的在线记录
+        </div>
+    </div>
+}
+else
+{
+    if (record.StatusMismatch)
+    {
+        <div class="wsy-card" style="border-left:4px solid var(--wsy-warn);">
+            <div class="wsy-card-body" style="font-size:13px;color:var(--wsy-warn);line-height:1.9;">
+                <strong>记录与实际状态对不上：</strong>
+                最后一条变更记录是「@record.LastChangeText」，但设备当前是
+                <strong>@(curOnline ? "在线" : "离线")</strong>。
+                <br />
+                正常情况下不会出现——掉线由巡检任务记录、上线由采集记录。出现这种情况通常是
+                <strong>WsyMonitorJob 没在运行</strong>（巡检没跑，掉线没记下来），或者设备状态被手工改过。
+                建议先确认后台任务服务是否正常运行。
+            </div>
+        </div>
+    }
+
+    if (record.NoRecords)
+    {
+        <div class="wsy-card" style="border-left:4px solid var(--wsy-text-dim);">
+            <div class="wsy-card-body" style="font-size:13px;color:var(--wsy-muted);line-height:1.9;">
+                <strong>该时间段没有任何状态变更记录，无法统计在线率。</strong>
+                <br />
+                两种情况会导致这样：
+                <br />
+                1. 系统刚启用，设备还没经历过「上线 / 掉线」的变化（新装的设备要跑过一次掉线才会有记录）；
+                <br />
+                2. 状态记录被清理过。
+                <br />
+                记录是由后台任务写的：<strong>WsyMonitorJob</strong> 负责巡检判离线、采集接口负责写上线。
+                确认这个服务在运行后，设备掉一次线再恢复，这里就有数据了。
+            </div>
+        </div>
+    }
+    else
+    {
+    <!-- 汇总 -->
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-activity"></i>@record.DeviceName · 在线概况</h3>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">
+                @record.BeginTime.ToString("MM-dd HH:mm") ~ @record.EndTime.ToString("MM-dd HH:mm")
+                @if (record.StatBeginTime > record.BeginTime.AddMinutes(1))
+                {
+                    <span style="color:var(--wsy-warn);">
+                        · 实际统计从 @record.StatBeginTime.ToString("MM-dd HH:mm") 起
+                    </span>
+                }
+            </span>
+        </div>
+        <div class="wsy-card-body">
+            <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                <div style="flex:1 1 160px;background:var(--wsy-soft-bg);border-radius:10px;padding:18px 20px;">
+                    <div style="font-size:12.5px;color:var(--wsy-text-dim);">在线率</div>
+                    <div style="font-size:30px;font-weight:600;margin-top:6px;
+                                color:@(record.OnlineRate >= 99 ? "var(--wsy-success)" : (record.OnlineRate >= 95 ? "var(--wsy-warn)" : "var(--wsy-danger)"));">
+                        @record.OnlineRate<span style="font-size:15px;">%</span>
+                    </div>
+                </div>
+                <div style="flex:1 1 160px;background:var(--wsy-soft-bg);border-radius:10px;padding:18px 20px;">
+                    <div style="font-size:12.5px;color:var(--wsy-text-dim);">掉线次数</div>
+                    <div style="font-size:30px;font-weight:600;margin-top:6px;
+                                color:@(record.OfflineCount == 0 ? "var(--wsy-success)" : "var(--wsy-danger)");">
+                        @record.OfflineCount<span style="font-size:15px;"> 次</span>
+                    </div>
+                </div>
+                <div style="flex:1 1 160px;background:var(--wsy-soft-bg);border-radius:10px;padding:18px 20px;">
+                    <div style="font-size:12.5px;color:var(--wsy-text-dim);">累计离线</div>
+                    <div style="font-size:26px;font-weight:600;margin-top:6px;color:var(--wsy-border);">@record.OfflineText</div>
+                </div>
+                <div style="flex:1 1 160px;background:var(--wsy-soft-bg);border-radius:10px;padding:18px 20px;">
+                    <div style="font-size:12.5px;color:var(--wsy-text-dim);">当前状态</div>
+                    <div style="margin-top:10px;">
+                        <span class="wsy-tag @(curOnline ? "green" : "gray")" style="font-size:14px;">
+                            @(curOnline ? "在线" : "离线")
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 每日在线率 -->
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-bar-chart"></i>每日在线情况</h3>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">绿色 = 全天在线，橙色/红色 = 有掉线</span>
+        </div>
+        <div class="wsy-card-body">
+            @if (record.Daily.Count == 0)
+            {
+                <div style="text-align:center;padding:30px;color:var(--wsy-text-dim);font-size:13px;">该时间段没有数据</div>
+            }
+            else
+            {
+                foreach (var day in record.Daily)
+                {
+                    string barColor = day.OnlineRate >= 99.5m ? "var(--wsy-success)" : (day.OnlineRate >= 95m ? "var(--wsy-warn)" : "var(--wsy-danger)");
+                    <div style="display:flex;align-items:center;gap:12px;padding:7px 0;">
+                        <div style="width:52px;font-size:12.5px;color:var(--wsy-muted);">@day.Date</div>
+                        <div style="flex:1;height:16px;background:var(--wsy-soft-bg);border-radius:8px;overflow:hidden;">
+                            <div style="height:100%;width:@(day.OnlineRate)%;background:@barColor;border-radius:8px;"></div>
+                        </div>
+                        <div style="width:150px;font-size:12.5px;color:var(--wsy-text-soft);text-align:right;">
+                            @day.OnlineRate%
+                            @if (day.OfflineCount > 0)
+                            {
+                                <span style="color:var(--wsy-danger);">· 掉线 @day.OfflineCount 次</span>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- 明细 -->
+    <div class="wsy-card">
+        <div class="wsy-card-head">
+            <h3 class="wsy-card-title"><i class="bi bi-list-ul"></i>状态变更明细</h3>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">共 @record.Events.Count 条</span>
+        </div>
+        <div class="wsy-card-body p-0">
+            @if (record.Events.Count == 0)
+            {
+                <div style="text-align:center;padding:40px;color:var(--wsy-text-dim);font-size:13px;">
+                    该时间段内没有掉线，设备一直在线
+                </div>
+            }
+            else
+            {
+                <table class="wsy-table">
+                    <thead>
+                        <tr>
+                            <th style="width:180px;">时间</th>
+                            <th style="width:100px;">事件</th>
+                            <th>持续时长</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in record.Events.AsEnumerable().Reverse())
+                        {
+                            <tr>
+                                <td style="color:var(--wsy-muted);white-space:nowrap;">@e.Time.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td>
+                                    @if (e.Status == 0)
+                                    {
+                                        <span class="wsy-tag red">掉线</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="wsy-tag green">恢复</span>
+                                    }
+                                </td>
+                                <td style="color:var(--wsy-text-soft);">@e.DurationText</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    }
+}
+
+@section scripts {
+    <script>
+        (function () {
+            function go() {
+                var id = document.getElementById('filterDevice').value;
+                var d = document.getElementById('filterDays').value;
+                window.location.href = '/Online/Index?deviceId=' + id + '&days=' + d;
+            }
+
+            var btn = document.getElementById('btnQuery');
+            if (btn) btn.addEventListener('click', go);
+
+            var sel = document.getElementById('filterDevice');
+            if (sel) sel.addEventListener('change', go);
+
+            var days = document.getElementById('filterDays');
+            if (days) days.addEventListener('change', go);
+
+            // 总览表格：点整行跳到该设备的明细
+            Array.prototype.forEach.call(document.querySelectorAll('.online-row'), function (tr) {
+                tr.addEventListener('click', function () {
+                    var href = tr.getAttribute('data-href');
+                    if (href) window.location.href = href;
+                });
+            });
+        })();
+    </script>
+}

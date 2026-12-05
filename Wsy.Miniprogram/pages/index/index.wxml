@@ -1,19 +1,16 @@
 <view class="page">
 
-  <!-- 未登录提示 -->
-  <view class="card" wx:if="{{!loggedIn}}">
-    <view class="card-head">
-      <text class="card-title">尚未登录</text>
-    </view>
-    <view style="color:#64748b;font-size:26rpx;line-height:1.8;margin-bottom:24rpx;">
-      使用后台账号登录后即可远程查看设备实时数据与报警信息。
-    </view>
+  <!-- 未登录 -->
+  <view class="card" wx:if="{{!loggedIn}}" style="margin-top:60rpx;">
+    <view class="empty-icon">◎</view>
+    <view class="empty-title">尚未登录</view>
+    <view class="empty-tip" style="margin-bottom:36rpx;">登录后可查看设备实时数据与报警</view>
     <button class="btn-primary" bindtap="goLogin">去登录</button>
   </view>
 
   <block wx:if="{{loggedIn}}">
 
-    <!-- 加载中：骨架屏 -->
+    <!-- 骨架屏 -->
     <block wx:if="{{loading}}">
       <view class="skeleton-card">
         <view class="skeleton skeleton-line w60"></view>
@@ -28,12 +25,10 @@
         <view class="skeleton-metrics">
           <view class="skeleton skeleton-metric"></view>
           <view class="skeleton skeleton-metric"></view>
-          <view class="skeleton skeleton-metric"></view>
         </view>
       </view>
     </block>
 
-    <!-- 出错 -->
     <view class="empty" wx:elif="{{errorText}}">
       <view class="empty-icon">!</view>
       <view class="empty-title">{{errorText}}</view>
@@ -42,82 +37,111 @@
 
     <block wx:else>
 
-      <!-- 概览 -->
-      <view class="stat-grid">
-        <view class="stat-item">
-          <view class="stat-value blue">{{overview.deviceTotal}}</view>
-          <view class="stat-label">设备总数</view>
+      <!-- 概览头 -->
+      <view class="hero">
+        <view class="hero-top">
+          <view>
+            <view class="hero-title">{{isStaff ? '我的巡检' : '环境监测'}}</view>
+            <view class="hero-sub">
+              {{userName ? userName + ' · ' : ''}}{{isStaff ? '负责 ' + overview.deviceTotal + ' 台设备' : '全部 ' + overview.deviceTotal + ' 台设备'}}
+            </view>
+          </view>
+          <view class="hero-pill">{{overview.deviceOnline}} / {{overview.deviceTotal}} 在线</view>
         </view>
-        <view class="stat-item">
-          <view class="stat-value green">{{overview.deviceOnline}}</view>
-          <view class="stat-label">在线设备（{{overview.onlineRate}}%）</view>
-        </view>
-        <view class="stat-item">
-          <view class="stat-value orange">{{overview.alarmToday}}</view>
-          <view class="stat-label">今日报警</view>
-        </view>
-        <view class="stat-item" bindtap="goAlarms">
-          <view class="stat-value red">{{overview.alarmUnhandled}}</view>
-          <view class="stat-label">未处理报警</view>
+
+        <view class="hero-metrics">
+          <view class="hero-metric">
+            <view class="hero-metric-value">{{overview.onlineRate}}<text style="font-size:24rpx;">%</text></view>
+            <view class="hero-metric-label">在线率</view>
+          </view>
+          <view class="hero-metric">
+            <view class="hero-metric-value">{{overview.alarmToday}}</view>
+            <view class="hero-metric-label">今日报警</view>
+          </view>
+          <view class="hero-metric">
+            <view class="hero-metric-value" style="{{overview.alarmUnhandled > 0 ? 'color:#fecaca;' : ''}}">
+              {{overview.alarmUnhandled}}
+            </view>
+            <view class="hero-metric-label">待处理</view>
+          </view>
         </view>
       </view>
 
-      <!-- 未处理报警提醒 -->
-      <view class="card" wx:if="{{overview.alarmUnhandled > 0}}" bindtap="goAlarms"
-            style="background:#fef2f2;border:1rpx solid #fecaca;">
-        <view style="display:flex;align-items:center;justify-content:space-between;">
-          <text style="color:#b91c1c;font-size:28rpx;font-weight:600;">
-            有 {{overview.alarmUnhandled}} 条报警待处理
-          </text>
-          <text style="color:#dc2626;font-size:26rpx;">去处理 ›</text>
+      <!-- 待办报警 -->
+      <view class="todo-bar" wx:if="{{overview.alarmUnhandled > 0}}" bindtap="goAlarms">
+        <view class="tb-left">
+          <view class="tb-dot"></view>
+          <view>
+            <view class="todo-text">
+              {{isStaff ? '你负责的设备有 ' + overview.alarmUnhandled + ' 条报警待处理' : overview.alarmUnhandled + ' 条报警待处理'}}
+            </view>
+            <view class="todo-hint">超过 20 分钟未处理会升级给上级</view>
+          </view>
         </view>
+        <text class="tb-go">去处理 ›</text>
       </view>
 
-      <!-- 设备实时 -->
-      <view class="card-head" style="padding:0 8rpx;">
+      <view class="notice-bar" wx:elif="{{isStaff && overview.deviceTotal === 0}}">
+        还没给你分配设备，请联系管理员在后台「用户管理」里勾选
+      </view>
+
+      <!-- 设备列表 -->
+      <view class="card-head" style="padding:0 6rpx;">
         <text class="card-title">实时监测</text>
         <text class="card-more" bindtap="goDevices">全部设备 ›</text>
       </view>
 
       <view wx:if="{{devices.length === 0}}" class="empty">
-        还没有设备，请先在后台添加
+        <view class="empty-icon">—</view>
+        <view class="empty-title">暂无可见设备</view>
       </view>
 
       <view wx:for="{{devices}}" wx:key="id" wx:for-item="device"
-            class="device-card {{device.alarmCount > 0 ? 'is-alarm' : ''}}"
+            class="device-card {{device.alarmCount > 0 ? 'is-alarm' : ''}} {{device.onlineStatus !== 1 ? 'is-offline' : ''}}"
             bindtap="goDetail" data-id="{{device.id}}">
 
         <view class="device-top">
-          <view>
+          <view style="min-width:0;">
             <view class="device-name">
               <view class="dot {{device.onlineStatus === 1 ? 'online' : 'offline'}}"></view>
-              {{device.deviceName}}
+              <text style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{device.deviceName}}</text>
             </view>
-            <view class="device-sub">{{device.areaName || '未分区'}} · {{device.deviceNo}}</view>
+            <view class="device-sub">{{device.areaName || '未分区'}} · 编号 {{device.deviceNo}}</view>
           </view>
 
-          <view class="tag tag-red" wx:if="{{device.alarmCount > 0}}">报警 {{device.alarmCount}}</view>
-          <view class="tag tag-gray" wx:elif="{{device.onlineStatus !== 1}}">离线</view>
-          <view class="tag tag-green" wx:else>在线</view>
+          <view style="display:flex;align-items:center;gap:10rpx;flex-shrink:0;">
+            <view class="tag tag-red" wx:if="{{device.alarmCount > 0}}">报警 {{device.alarmCount}}</view>
+            <view class="tag tag-green" wx:elif="{{device.onlineStatus === 1}}">在线</view>
+            <view class="tag tag-gray" wx:else>离线</view>
+          </view>
         </view>
 
         <view class="metrics">
-          <view wx:for="{{device.items}}" wx:key="index" wx:for-item="item"
+          <view wx:for="{{device.items}}" wx:key="typeName" wx:for-item="item"
                 class="metric {{item.isAlarm ? 'is-alarm' : ''}}">
             <view class="metric-name">{{item.typeName}}</view>
             <view class="metric-value">
               {{item.valueText}}<text class="metric-unit">{{item.unit}}</text>
             </view>
+
+            <block wx:if="{{item.hasRange}}">
+              <view class="gauge">
+                <view class="gauge-fill {{item.isAlarm ? 'alarm' : ''}}" style="width:{{item.pct}}%;"></view>
+                <view class="gauge-pin {{item.isAlarm ? 'alarm' : ''}}" style="left:{{item.pct}}%;"></view>
+              </view>
+              <view class="metric-range">{{item.minText}} ~ {{item.maxText}}</view>
+            </block>
+            <view wx:else class="metric-range">无阈值</view>
           </view>
         </view>
 
-        <view style="font-size:22rpx;color:#cbd5e1;margin-top:16rpx;text-align:right;">
-          更新于 {{device.lastText}}
+        <view style="font-size:21rpx;color:#c3ccd8;margin-top:14rpx;text-align:right;">
+          {{device.onlineStatus === 1 ? '更新于 ' + device.lastText : '最后上报 ' + device.lastText}}
         </view>
       </view>
 
-      <view style="text-align:center;font-size:22rpx;color:#cbd5e1;padding:20rpx 0;">
-        下拉可刷新数据
+      <view style="text-align:center;font-size:22rpx;color:#c3ccd8;padding:16rpx 0;">
+        下拉可刷新
       </view>
 
     </block>

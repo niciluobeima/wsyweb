@@ -1,0 +1,149 @@
+﻿@using Wsy.Common.DtoModel
+@{
+    ViewBag.Title = "推送日志";
+    var logs = Model as List<PushLogView> ?? new List<PushLogView>();
+    int? status = ViewBag.Status as int?;
+    int days = (int)(ViewBag.Days ?? 7);
+    bool hasMiniBound = ViewBag.HasMiniBound == true;
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-body">
+        <div class="wsy-filter">
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">推送结果</label>
+                <select class="form-select form-select-sm" id="filterStatus">
+                    <option value="">全部</option>
+                    <option value="1" @(status == 1 ? "selected" : "")>成功</option>
+                    <option value="2" @(status == 2 ? "selected" : "")>失败</option>
+                    <option value="3" @(status == 3 ? "selected" : "")>跳过 / 无人可推</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12.5px;color:var(--wsy-muted);margin-bottom:3px;">时间范围</label>
+                <select class="form-select form-select-sm" id="filterDays">
+                    <option value="1" @(days == 1 ? "selected" : "")>今天</option>
+                    <option value="7" @(days == 7 ? "selected" : "")>最近 7 天</option>
+                    <option value="30" @(days == 30 ? "selected" : "")>最近 30 天</option>
+                    <option value="90" @(days == 90 ? "selected" : "")>最近 90 天</option>
+                </select>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" id="btnQuery"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (!hasMiniBound)
+{
+    <div class="wsy-card" style="border-left:4px solid var(--wsy-warn);">
+        <div class="wsy-card-body" style="font-size:13px;color:var(--wsy-warn);line-height:1.8;">
+            <strong>系统里还没有账号绑定微信。</strong>
+            这意味着报警推送必然无人可收 —— 先让一个人在小程序里登录一次（手机号或绑定码），再回来看这里。
+        </div>
+    </div>
+}
+
+<div class="wsy-card">
+    <div class="wsy-card-head">
+        <h3 class="wsy-card-title"><i class="bi bi-send-check"></i>推送记录</h3>
+        <span style="font-size:12.5px;color:var(--wsy-text-dim);">共 @logs.Count 条（最多显示最近 500 条）</span>
+    </div>
+    <div class="wsy-card-body p-0">
+        @if (logs.Count == 0)
+        {
+            <div style="text-align:center;padding:50px 20px;color:var(--wsy-text-dim);font-size:13px;line-height:2;">
+                该时间段没有推送记录<br />
+                <span style="font-size:12.5px;">
+                    一条记录都没有，通常是「报警推送总开关」没开，或推送任务（WsyMonitorJob）没在运行
+                </span>
+            </div>
+        }
+        else
+        {
+            <table class="wsy-table">
+                <thead>
+                    <tr>
+                        <th style="width:150px;">推送时间</th>
+                        <th style="width:120px;">接收人</th>
+                        <th style="width:100px;">通道</th>
+                        <th style="width:90px;">结果</th>
+                        <th>报警 / 失败原因</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in logs)
+                    {
+                        <tr>
+                            <td style="color:var(--wsy-muted);white-space:nowrap;">@log.CreateTime.ToString("MM-dd HH:mm:ss")</td>
+                            <td>
+                                @(string.IsNullOrEmpty(log.UserName) ? "—" : log.UserName)
+                            </td>
+                            <td style="font-size:12.5px;color:var(--wsy-muted);">
+                                @(log.Channel == 1 ? "小程序" : (log.Channel == 2 ? "企业微信" : "站内"))
+                            </td>
+                            <td>
+                                @if (log.Status == 1)
+                                {
+                                    <span class="wsy-tag green">成功</span>
+                                }
+                                else if (log.Status == 2)
+                                {
+                                    <span class="wsy-tag red">失败</span>
+                                }
+                                else if (log.Status == 3)
+                                {
+                                    <span class="wsy-tag gray">跳过</span>
+                                }
+                                else
+                                {
+                                    <span class="wsy-tag orange">待推</span>
+                                }
+                            </td>
+                            <td>
+                                <div style="font-size:13px;color:var(--wsy-border);">@log.AlarmContent</div>
+                                @if (!string.IsNullOrEmpty(log.Message))
+                                {
+                                    <div style="font-size:12px;color:@(log.Status == 2 ? "var(--wsy-danger)" : "var(--wsy-text-dim)");margin-top:3px;">
+                                        @log.Message
+                                    </div>
+                                }
+                                <div style="font-size:11.5px;color:var(--wsy-text-dim);margin-top:3px;">
+                                    @log.DeviceName · 报警 #@log.AlarmId
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="wsy-card">
+    <div class="wsy-card-body" style="font-size:12.5px;color:var(--wsy-muted);line-height:1.9;">
+        <strong style="color:var(--wsy-border);">看不懂失败原因？</strong><br />
+        · <code>43101</code> 用户没授权订阅消息，或授权次数已用完 —— 让他在小程序「我的」里再点一次「开启报警通知」<br />
+        · <code>47003</code> 模板字段名对不上 —— 模板必须含 thing1 / thing2 / time3<br />
+        · <code>40013</code> AppId 填错 —— 要小程序的，不是公众号的<br />
+        · <code>40001</code> AppSecret 不对 —— 重新生成后到「参数配置」里改<br />
+        · 一条记录都没有 → 检查参数配置里的「报警推送总开关」是否为开启，以及 WsyMonitorJob 服务是否在运行
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        (function () {
+            function go() {
+                var s = document.getElementById('filterStatus').value;
+                var d = document.getElementById('filterDays').value;
+                window.location.href = '/Alarm/PushLogs?status=' + s + '&days=' + d;
+            }
+
+            document.getElementById('btnQuery').addEventListener('click', go);
+            document.getElementById('filterStatus').addEventListener('change', go);
+            document.getElementById('filterDays').addEventListener('change', go);
+        })();
+    </script>
+}

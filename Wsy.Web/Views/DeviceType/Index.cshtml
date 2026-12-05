@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "设备型号";
     var data = ViewBag.Data as List<Wsy.Domain.Entitys.Monitor.MON_DeviceType> ?? new List<Wsy.Domain.Entitys.Monitor.MON_DeviceType>();
     var monTypes = ViewBag.MonTypes as List<Wsy.Domain.Entitys.Monitor.MON_Type> ?? new List<Wsy.Domain.Entitys.Monitor.MON_Type>();
@@ -11,7 +11,7 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-hdd-network"></i>设备型号</h3>
         <div class="d-flex gap-2 align-items-center">
-            <span style="font-size:12.5px;color:#94a3b8;">型号决定了设备能测哪些指标</span>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">型号决定了设备能测哪些指标</span>
             @if (canAdd)
             {
                 <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增型号</button>
@@ -41,9 +41,9 @@
                     {
                         <tr>
                             <td><strong>@item.TypeName</strong></td>
-                            <td><code style="color:#2563eb;">@item.Model</code></td>
+                            <td><code style="color:var(--wsy-primary);">@item.Model</code></td>
                             <td>@item.Brand</td>
-                            <td style="font-size:12.5px;color:#475569;">@(string.IsNullOrEmpty(item.TypeNames) ? "—" : item.TypeNames)</td>
+                            <td style="font-size:12.5px;color:var(--wsy-text-soft);">@(string.IsNullOrEmpty(item.TypeNames) ? "—" : item.TypeNames)</td>
                             <td>
                                 @if (item.Status == 1)
                                 {
@@ -85,7 +85,7 @@
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 型号名称</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 型号名称</label>
                             <input type="text" class="form-control" id="typeName" maxlength="50" placeholder="例如：温湿度一体机" />
                         </div>
                     </div>
@@ -104,9 +104,9 @@
                 </div>
 
                 <div class="mb-2">
-                    <label class="form-label"><span style="color:#dc2626;">*</span> 可测指标（决定该型号设备能选哪些监测类型）</label>
+                    <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 可测指标（决定该型号设备能选哪些监测类型）</label>
                 </div>
-                <div style="border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;max-height:240px;overflow:auto;">
+                <div style="border:1px solid var(--wsy-border);border-radius:8px;padding:12px 14px;max-height:240px;overflow:auto;">
                     <div class="row">
                         @foreach (var type in monTypes)
                         {
@@ -115,7 +115,7 @@
                                     <input class="form-check-input mon-check" type="checkbox" value="@type.Id" id="mt_@type.Id" />
                                     <label class="form-check-label" for="mt_@type.Id" style="font-size:13px;">
                                         @type.TypeName
-                                        <span style="color:#94a3b8;font-size:11.5px;">@type.Unit</span>
+                                        <span style="color:var(--wsy-text-dim);font-size:11.5px;">@type.Unit</span>
                                     </label>
                                 </div>
                             </div>

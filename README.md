@@ -13,7 +13,7 @@
 | **大屏看板** | SVG 引导线车间平面图 | 不做（按需求砍掉），改用列表 + 小程序 |
 | **手机端** | 无 | **微信小程序**：远程看数据、看报警、处理报警、订阅推送 |
 | **采集端口** | 85 | **8899**（按需求换端口） |
-| **定时任务** | .NET Framework Windows 服务 | .NET 8 Worker Service，同一个 Windows 服务形态 |
+| **定时任务** | .NET Framework Windows 服务 | **已迁回 .NET Framework 4.8**（服务名仍为 `WsyMonitorJob`），不再需要 .NET 8 运行时 |
 | **DI** | Unity 容器 | 自研 ServiceLocator（5 个服务，不需要重容器） |
 | **权限** | RBAC + 多公司 | RBAC（菜单 + 按钮两级），单企业 |
 
@@ -33,7 +33,7 @@ wsyweb/
 ├── Wsy.AppService/             业务服务（登录、系统管理、监测业务、报警、数据导出）
 ├── Wsy.Web/                    ★ 后台管理站点（.NET Framework 4.8 + MVC5）
 ├── Wsy.Api/                    ★ 接口服务（.NET 8）：传感器接入 + 小程序接口，端口 8899
-├── Wsy.Job/                    ★ 定时任务（.NET 8 Worker Service，装成 Windows 服务）
+├── Wsy.Job/                    ★ 定时任务（.NET Framework 4.8，装成 Windows 服务）
 ├── Wsy.Miniprogram/            ★ 微信小程序
 ├── DBScript/                   数据库脚本（建表 + 初始化数据）
 ├── packages/                   NuGet 依赖（已内置，离线可用）
@@ -49,9 +49,9 @@ wsyweb/
 | 部分 | 技术 |
 |---|---|
 | 后台站点 | .NET Framework 4.8 / ASP.NET MVC 5.2.7 / EF 6.5.1 / Razor |
-| 接口服务 | .NET 8 / ASP.NET Core WebAPI / Dapper / Swagger |
-| 定时任务 | .NET 8 Worker Service（`Microsoft.Extensions.Hosting.WindowsServices`） |
-| 数据库 | SQL Server 2012+（开发环境实测 SQL Server 2022 Developer） |
+| 接口服务 | .NET 8 / ASP.NET Core WebAPI / Dapper / Swagger（配置在 `appsettings.json`） |
+| 定时任务 | .NET Framework 4.8 / `ServiceBase` + 自研 `LoopWorker`（等价于 BackgroundService 的循环语义） |
+| 数据库 | **MySQL 8**（库名 `wsyweb`，脚本见 `DBScript` 下 mysql 版；SQL Server 是迁移前的旧库，现程序不再连接） |
 | 前端 | Bootstrap 5.3 + Bootstrap Icons（已本地化，内网可用）+ 原生 fetch |
 | 小程序 | 微信原生框架 |
 | Excel 导出 | NPOI 2.3.0 |
@@ -68,6 +68,12 @@ wsyweb/
 DBScript\1.Table\001_CreateTables.sql     -- 建库 WsyDb + 20 张表 + 索引
 DBScript\5.Data\002_SeedData.sql          -- 角色/账号/菜单/监测类型/示例设备
 ```
+
+> 已建库的环境按编号顺序补跑 `DBScript/5.Data/*_mysql.sql` 里缺的迁移脚本。
+> 其中 `020_HistoryRowLimitAndCompliance_mysql.sql` 会新增达标率表（`MON_ComplianceRate`）、
+> 历史表行数上限参数（`Collect.HistoryMaxRowsPerMetric`），并注册「达标率」菜单。
+> 历史数据保留规则见 `docs/数据保留与查询粒度.md`。
+> 跑完可用 `docs/数据字典.md` 顶部的生成脚本刷新表清单。
 
 ### 2. 启动后台站点
 
@@ -93,7 +99,7 @@ dotnet run
 
 - 采集接口：`POST http://localhost:8899/api/BoxData`
 - Swagger 文档：`http://localhost:8899/swagger`
-- 自检：浏览器直接打开 `http://localhost:8899/` 能看到 running 就说明起来了
+- 自检：浏览器直接打开 `http://localhost:8899/` 能看到 `status:running` 就说明起来了
 
 ### 4. 验证数据链路
 
@@ -118,7 +124,8 @@ cd Wsy.Job
 dotnet run
 ```
 
-负责：设备掉线判定（60 秒一轮）、过期数据清理（6 小时一轮）、报警推送（30 秒一轮）。
+负责：设备掉线判定（60 秒一轮）、历史数据清理（6 小时一轮：按行数裁剪 + 按天兜底）、
+达标率统计（30 分钟一轮）、报警推送（30 秒一轮）。
 
 ### 6. 小程序
 
@@ -143,7 +150,7 @@ dotnet run
 |---|---|---|
 | Wsy.Web | 8086 | 后台管理站点（IIS Express / IIS） |
 | Wsy.Api | 8899 | 传感器接入 + 小程序接口 |
-| SQL Server | 1433 | 默认实例 |
+| MySQL | 3306 | 本机数据库（`wsyweb` 库） |
 
 端口集中在两处改：
 - `Wsy.Web`：VS 项目属性 → Web → 项目 URL

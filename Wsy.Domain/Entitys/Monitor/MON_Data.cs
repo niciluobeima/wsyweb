@@ -25,6 +25,18 @@ namespace Wsy.Domain.Entitys.Monitor
 
         /// <summary>入库时间</summary>
         public DateTime UpdateTime { get; set; }
+
+        /// <summary>
+        /// 人工值标记。1 = 这一行是人工改过的，在设备一个上传周期内不被上报覆盖，
+        /// 周期一到（下一次上报）自动清回 0 跟随实测。默认 0。
+        /// </summary>
+        public bool IsManual { get; set; }
+
+        /// <summary>人工修改时间。采集服务用它算「是否已超过一个上传周期」</summary>
+        public DateTime? ManualTime { get; set; }
+
+        /// <summary>人工修改人（账号名）</summary>
+        public string ManualBy { get; set; }
     }
 
     /// <summary>

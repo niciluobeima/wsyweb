@@ -43,5 +43,8 @@ public class CollectResult
     /// <summary>本次触发的报警条数</summary>
     public int Alarms { get; set; }
 
+    /// <summary>本次自动恢复（数值回到正常范围）的报警条数</summary>
+    public int Recovered { get; set; }
+
     public List<string> Details { get; set; } = new();
 }

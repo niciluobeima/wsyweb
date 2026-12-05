@@ -7,14 +7,22 @@ Page({
     loggedIn: false,
     overview: null,
     devices: [],
-    errorText: ''
+    errorText: '',
+    // 1 级 = 现场工作人员：首页以待办（待处理报警）为主，看板放后面
+    isStaff: false,
+    userName: ''
   },
 
   onShow() {
     const app = getApp();
     const loggedIn = app.isLoggedIn();
+    const profile = (app.globalData && app.globalData.userInfo) || {};
 
-    this.setData({ loggedIn });
+    this.setData({
+      loggedIn,
+      isStaff: profile.alertLevelSort === 1,
+      userName: profile.realName || ''
+    });
 
     if (loggedIn) {
       this.loadAll();
@@ -87,6 +95,34 @@ Page({
   /** 把后端的原始数据加工成模板能直接用的形状 */
   mapDevices(list) {
     return list.map(device => {
+      const items = (device.items || []).slice(0, 4).map(item => {
+        // 当前值在 min~max 区间里的百分比，用来画阈值进度条
+        let pct = 0;
+        let hasRange = false;
+
+        const min = item.minValue;
+        const max = item.maxValue;
+        const val = item.value;
+
+        if (val !== null && val !== undefined && min !== null && max !== null && max > min) {
+          hasRange = true;
+          pct = Math.round(((val - min) / (max - min)) * 100);
+          if (pct < 0) pct = 0;
+          if (pct > 100) pct = 100;
+        }
+
+        return {
+          typeName: item.typeName,
+          valueText: item.displayValue,
+          unit: item.unit,
+          isAlarm: item.isAlarm,
+          hasRange,
+          pct,
+          minText: min === null || min === undefined ? '—' : min,
+          maxText: max === null || max === undefined ? '—' : max
+        };
+      });
+
       return {
         id: device.id,
         deviceNo: device.deviceNo,
@@ -95,12 +131,7 @@ Page({
         onlineStatus: device.onlineStatus,
         alarmCount: device.alarmCount,
         lastText: fmt.shortTime(device.lastDataTime),
-        items: (device.items || []).slice(0, 6).map(item => ({
-          typeName: item.typeName,
-          valueText: item.displayValue,
-          unit: item.unit,
-          isAlarm: item.isAlarm
-        }))
+        items
       };
     }).slice(0, 6);
   },

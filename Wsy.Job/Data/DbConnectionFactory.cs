@@ -1,5 +1,7 @@
+using System;
 using System.Data;
-using Microsoft.Data.SqlClient;
+using MySql.Data.MySqlClient;
+using Wsy.Job.Hosting;
 
 namespace Wsy.Job.Data;
 
@@ -7,26 +9,28 @@ namespace Wsy.Job.Data;
 /// 数据库连接工厂。
 ///
 /// 说明：Wsy.Api 里也有一份同名同实现的类。两个进程互相独立部署，
-/// 各自带一份比抽公共库更省事（抽库要处理 netstandard 兼容，
-/// 而这里总共就 20 行代码，复制成本远低于维护成本）。
+/// 各自带一份比抽公共库更省事（这里总共就 20 行代码，复制成本远低于维护成本）。
+///
+/// net48 版不再注入 IConfiguration，改为直接读 appsettings.json（见 AppSettings）。
 /// </summary>
 public class DbConnectionFactory
 {
     private readonly string _connectionString;
 
-    public DbConnectionFactory(IConfiguration configuration)
+    public DbConnectionFactory()
     {
-        _connectionString = configuration.GetConnectionString("WsyDb");
+        _connectionString = AppSettings.GetConnectionString("WsyDb");
 
         if (string.IsNullOrWhiteSpace(_connectionString))
         {
-            throw new InvalidOperationException("appsettings.json 里没有配置 ConnectionStrings:WsyDb");
+            throw new InvalidOperationException(
+                "appsettings.json 里没有配置 ConnectionStrings:WsyDb（" + AppSettings.FilePath + "）");
         }
     }
 
     public IDbConnection Create()
     {
-        var connection = new SqlConnection(_connectionString);
+        var connection = new MySqlConnection(_connectionString);
         connection.Open();
         return connection;
     }

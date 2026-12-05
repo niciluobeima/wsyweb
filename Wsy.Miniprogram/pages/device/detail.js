@@ -11,10 +11,13 @@ Page({
     chartLoading: false,
     chartEmpty: true,
     rangeIndex: 1,
+    recentAlarms: [],
     ranges: [
       { label: '6小时', hours: 6 },
       { label: '12小时', hours: 12 },
-      { label: '24小时', hours: 24 }
+      { label: '24小时', hours: 24 },
+      { label: '3天', hours: 72 },
+      { label: '7天', hours: 168 }
     ]
   },
 
@@ -43,15 +46,33 @@ Page({
 
     return get('/api/Mini/device/' + this.data.deviceId)
       .then(device => {
-        const items = (device.items || []).map(item => ({
-          monTypeId: item.monTypeId,
-          typeName: item.typeName,
-          unit: item.unit,
-          valueText: item.displayValue,
-          isAlarm: item.isAlarm,
-          minText: item.minValue === null ? '—' : fmt.num(item.minValue, item.decimalDigits),
-          maxText: item.maxValue === null ? '—' : fmt.num(item.maxValue, item.decimalDigits)
-        }));
+        const items = (device.items || []).map(item => {
+          // 阈值进度条：当前值在 min~max 中的位置
+          let pct = 0;
+          let hasRange = false;
+          const minV = item.minValue;
+          const maxV = item.maxValue;
+          const val = item.value;
+
+          if (val !== null && val !== undefined && minV !== null && maxV !== null && maxV > minV) {
+            hasRange = true;
+            pct = Math.round(((val - minV) / (maxV - minV)) * 100);
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+          }
+
+          return {
+            monTypeId: item.monTypeId,
+            typeName: item.typeName,
+            unit: item.unit,
+            valueText: item.displayValue,
+            isAlarm: item.isAlarm,
+            hasRange,
+            pct,
+            minText: minV === null ? '—' : fmt.num(minV, item.decimalDigits),
+            maxText: maxV === null ? '—' : fmt.num(maxV, item.decimalDigits)
+          };
+        });
 
         const activeTypeId = items.length ? items[0].monTypeId : 0;
 
@@ -73,6 +94,8 @@ Page({
         if (activeTypeId > 0) {
           this.loadHistory(activeTypeId);
         }
+
+        this.loadRecentAlarms();
       })
       .catch(err => {
         this.setData({ loading: false });
@@ -80,9 +103,27 @@ Page({
       });
   },
 
+  /** 这台设备最近的报警（3 条），详情页底部展示，看到告警历史心里有数 */
+  loadRecentAlarms() {
+    return get('/api/Mini/alarms', { pageIndex: 1, pageSize: 3, deviceId: this.data.deviceId })
+      .then(data => {
+        const items = (data && data.items) || [];
+        this.setData({
+          recentAlarms: items.map(a => ({
+            id: a.id,
+            content: a.content,
+            level: a.alarmLevel,
+            status: a.status,
+            timeText: fmt.fullTime(a.alarmTime),
+            handleUserName: a.handleUserName || ''
+          }))
+        });
+      })
+      .catch(() => { });
+  },
+
   /** 切换指标 */
-  onSwitchType(e) {
-    const monTypeId = e.currentTarget.dataset.id;
+  onSwitchType(e) {    const monTypeId = e.currentTarget.dataset.id;
     if (monTypeId === this.data.activeTypeId) return;
 
     this.setData({ activeTypeId: monTypeId });
@@ -257,5 +298,9 @@ Page({
   onHandleAlarm() {
     // 从详情页快速去报警页
     wx.switchTab({ url: '/pages/alarm/index' });
+  },
+
+  onRefresh() {
+    this.load().then(() => wx.showToast({ title: '已刷新', icon: 'none' }));
   }
 });

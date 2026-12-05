@@ -1,4 +1,4 @@
-@{
+﻿@{
     ViewBag.Title = "菜单管理";
     var icons = ViewBag.Icons as IReadOnlyList<string> ?? new List<string>();
     bool canSave = Can("menu:save");
@@ -9,7 +9,7 @@
     <div class="wsy-card-head">
         <h3 class="wsy-card-title"><i class="bi bi-list-check"></i>菜单与权限节点</h3>
         <div class="d-flex gap-2 align-items-center">
-            <span style="font-size:12.5px;color:#94a3b8;">类型「菜单」显示在左侧，「按钮」用于控制页面内操作</span>
+            <span style="font-size:12.5px;color:var(--wsy-text-dim);">类型「菜单」显示在左侧，「按钮」用于控制页面内操作</span>
             @if (canSave)
             {
                 <button class="btn btn-sm btn-primary" id="btnAdd"><i class="bi bi-plus-lg me-1"></i>新增节点</button>
@@ -48,7 +48,7 @@
                 <div class="row">
                     <div class="col-6">
                         <div class="mb-3">
-                            <label class="form-label"><span style="color:#dc2626;">*</span> 名称</label>
+                            <label class="form-label"><span style="color:var(--wsy-danger);">*</span> 名称</label>
                             <input type="text" class="form-control" id="menuName" maxlength="50" />
                         </div>
                     </div>
@@ -141,7 +141,7 @@
                         .sort(function (a, b) { return a.sort - b.sort || a.id - b.id; })
                         .forEach(function (menu) {
                             var indent = level > 0 ? 'padding-left:' + (12 + level * 20) + 'px;' : '';
-                            var prefix = level > 0 ? '<span style="color:#cbd5e1;margin-right:6px;">└</span>' : '';
+                            var prefix = level > 0 ? '<span style="color:var(--wsy-text-soft);margin-right:6px;">└</span>' : '';
 
                             var typeTag = menu.type === 1
                                 ? '<span class="wsy-tag blue">菜单</span>'
@@ -153,12 +153,12 @@
 
                             html += '<tr>'
                                  + '<td style="' + indent + '">' + prefix
-                                 + (menu.icon ? '<i class="bi ' + wsy.escape(menu.icon) + '" style="color:#2563eb;margin-right:6px;"></i>' : '')
+                                 + (menu.icon ? '<i class="bi ' + wsy.escape(menu.icon) + '" style="color:var(--wsy-primary);margin-right:6px;"></i>' : '')
                                  + '<strong>' + wsy.escape(menu.name) + '</strong></td>'
                                  + '<td>' + typeTag + '</td>'
-                                 + '<td style="font-size:12.5px;color:#6b7280;">' + wsy.escape(menu.url || '—') + '</td>'
-                                 + '<td>' + (menu.code ? '<code style="color:#94a3b8;font-size:12px;">' + wsy.escape(menu.code) + '</code>' : '—') + '</td>'
-                                 + '<td style="color:#94a3b8;">' + menu.sort + '</td>'
+                                 + '<td style="font-size:12.5px;color:var(--wsy-muted);">' + wsy.escape(menu.url || '—') + '</td>'
+                                 + '<td>' + (menu.code ? '<code style="color:var(--wsy-text-dim);font-size:12px;">' + wsy.escape(menu.code) + '</code>' : '—') + '</td>'
+                                 + '<td style="color:var(--wsy-text-dim);">' + menu.sort + '</td>'
                                  + '<td>' + (menu.status === 1 ? '<span class="wsy-tag green">启用</span>' : '<span class="wsy-tag gray">停用</span>') + '</td>'
                                  + '<td>' + ops + '</td>'
                                  + '</tr>';

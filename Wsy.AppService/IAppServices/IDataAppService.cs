@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Wsy.Common.DtoModel;
 using Wsy.Common.Result;
@@ -14,14 +14,18 @@ namespace Wsy.AppService.IAppServices
         /// <summary>导出用：不分页取历史明细，maxRows 封顶。</summary>
         List<DataHistoryView> GetHistoryForExport(DataQuery query, int maxRows);
 
-        /// <summary>
-        /// 修改一条历史数据并写审计日志。只有母账户（持有 data:edit 权限）能调用。
-        /// id 是历史记录主键，优先按它定位（时间带毫秒、同秒可能多条，只靠时间会改错行）。
-        /// 返回 false 时 message 里是原因；成功后 editLogId 是新插入的审计记录 Id。
-        /// </summary>
-        bool EditHistoryValue(long id, int deviceId, int monTypeId, DateTime collectTime, decimal newValue,
-            string reason, int operatorId, string operatorName, string operatorIp,
-            out string message, out long editLogId);
+        /// <summary>数据修改记录（谁改了什么值、为什么改）。</summary>
+        List<DataEditLogView> GetDataEditLogs(DateTime begin, int take);
+
+        /// <summary>按当前筛选条件统计历史行数（导出前提示用）。</summary>
+        int CountHistory(DataQuery query);
+
+        /// <summary>按小时/天聚合统计（日报月报用），GroupBy 为 hour 或 day。</summary>
+        List<DataAggregateView> GetAggregatedHistory(DataQuery query);
+
+        /// <summary>达标率（日/月/年），数据由作业预统计，页面只查不算。</summary>
+        List<ComplianceRateView> GetComplianceRates(ComplianceQuery query);
+
     }
 
     /// <summary>报警查询与处理。</summary>

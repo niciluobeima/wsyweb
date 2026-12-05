@@ -6,7 +6,10 @@ Page({
     loading: true,
     keyword: '',
     list: [],
-    total: 0
+    all: [],
+    total: 0,
+    // all / online / offline / alarm
+    filter: 'all'
   },
 
   onShow() {
@@ -59,7 +62,7 @@ Page({
 
     return get('/api/Mini/devices', { keyword: this.data.keyword })
       .then(devices => {
-        const list = (devices || []).map(device => ({
+        const all = (devices || []).map(device => ({
           id: device.id,
           deviceNo: device.deviceNo,
           deviceName: device.deviceName,
@@ -68,15 +71,11 @@ Page({
           onlineStatus: device.onlineStatus,
           alarmCount: device.alarmCount,
           lastText: fmt.shortTime(device.lastDataTime),
-          items: (device.items || []).map(item => ({
-            typeName: item.typeName,
-            valueText: item.displayValue,
-            unit: item.unit,
-            isAlarm: item.isAlarm
-          }))
+          items: (device.items || []).map(item => this.mapItem(item))
         }));
 
-        this.setData({ list, total: list.length, loading: false });
+        this.setData({ all, loading: false });
+        this.applyFilter();
       })
       .catch(err => {
         this.setData({ loading: false });
@@ -86,6 +85,52 @@ Page({
       .then(() => {
         this._inFlight = false;
       });
+  },
+
+  /** 单个指标：补上阈值进度条需要的百分比 */
+  mapItem(item) {
+    let pct = 0;
+    let hasRange = false;
+
+    const min = item.minValue;
+    const max = item.maxValue;
+    const val = item.value;
+
+    if (val !== null && val !== undefined && min !== null && max !== null && max > min) {
+      hasRange = true;
+      pct = Math.round(((val - min) / (max - min)) * 100);
+      if (pct < 0) pct = 0;
+      if (pct > 100) pct = 100;
+    }
+
+    return {
+      typeName: item.typeName,
+      valueText: item.displayValue,
+      unit: item.unit,
+      isAlarm: item.isAlarm,
+      hasRange,
+      pct,
+      minText: min === null || min === undefined ? '—' : min,
+      maxText: max === null || max === undefined ? '—' : max
+    };
+  },
+
+  /** 按当前筛选条件过滤（在前端做，避免每次切筛选都请求） */
+  applyFilter() {
+    const f = this.data.filter;
+    const all = this.data.all;
+
+    let list = all;
+    if (f === 'online') list = all.filter(x => x.onlineStatus === 1);
+    else if (f === 'offline') list = all.filter(x => x.onlineStatus !== 1);
+    else if (f === 'alarm') list = all.filter(x => x.alarmCount > 0);
+
+    this.setData({ list, total: list.length });
+  },
+
+  onFilter(e) {
+    this.setData({ filter: e.currentTarget.dataset.key });
+    this.applyFilter();
   },
 
   onKeywordInput(e) {

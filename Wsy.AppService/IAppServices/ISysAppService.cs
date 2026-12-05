@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Wsy.Common.DtoModel;
 using Wsy.Domain.Entitys.System;
@@ -25,13 +25,31 @@ namespace Wsy.AppService.IAppServices
 
         List<SYS_User> GetUsers(string keyword);
 
+        /// <summary>
+        /// 分页取用户。用户多了必须分页 —— 一次全查全渲染，几十个账号就要滚很久。
+        /// total 返回符合条件的总数，供分页控件算页数。
+        /// </summary>
+        List<SYS_User> GetUsersPaged(string keyword, int pageIndex, int pageSize, out int total);
+
         SYS_User GetUser(int id);
 
         /// <summary>取用户绑定的角色 Id 列表。</summary>
         List<int> GetUserRoleIds(int userId);
 
-        /// <summary>新增或修改用户。isNew=true 时 password 必填。</summary>
+        /// <summary>新增或修改用户。isNew=true 且允许登录后台时 password 必填。</summary>
         bool SaveUser(SYS_User user, string password, int[] roleIds, out string message);
+
+        /// <summary>同上，deviceIds 为 null 表示不改设备分配，空数组表示清空。</summary>
+        bool SaveUser(SYS_User user, string password, int[] roleIds, int[] deviceIds, out string message);
+
+        /// <summary>取某人负责的设备 Id（小程序 L1 只看这些设备）。</summary>
+        List<int> GetUserDeviceIds(int userId);
+
+        /// <summary>生成小程序绑定码（6 位数字，24 小时有效，用一次作废）。</summary>
+        bool GenerateBindCode(int userId, out string code, out DateTime expireAt, out string message);
+
+        /// <summary>取一个已绑定微信的 openid，用于微信配置连通性测试。</summary>
+        string GetTestOpenId(int preferUserId);
 
         bool DeleteUser(int id, out string message);
 
@@ -73,6 +91,15 @@ namespace Wsy.AppService.IAppServices
 
         List<SYS_LoginLog> GetLoginLogs(string keyword, int top);
 
+        /// <summary>系统概览：各表行数 + 库体积 + MySQL 版本（一次查询）。</summary>
+        SystemOverviewView GetSystemOverview();
+
+        /// <summary>启用 / 停用账号。停用后小程序和后台都登不上，但数据保留。</summary>
+        bool SetUserStatus(int userId, bool enabled, out string message);
+
+        /// <summary>解除小程序绑定：清 OpenId 并删掉该用户的订阅记录，后台账号保留。</summary>
+        bool UnbindMiniOpenId(int userId, out string message);
+
         List<SYS_OperLog> GetOperLogs(string keyword, int top);
 
         /// <summary>写一条操作日志（控制器基类调用）。</summary>
@@ -97,62 +124,5 @@ namespace Wsy.AppService.IAppServices
         bool DeleteAlertLevel(int id, out string message);
 
         #endregion
-
-        #region 配置体检
-
-        /// <summary>
-        /// 检查采集相关参数之间是否自相矛盾（上传频率、离线阈值、入库间隔、保留天数），
-        /// 并估算历史表占用。参数配置页顶部用它做体检提示。
-        /// </summary>
-        ConfigHealthView GetConfigHealth();
-
-        #endregion
-    }
-
-    /// <summary>参数配置的体检结果。</summary>
-    public class ConfigHealthView
-    {
-        /// <summary>启用状态的设备数</summary>
-        public int DeviceCount { get; set; }
-
-        /// <summary>所有设备里最大的上传频率（秒）；没设的按 1 秒算</summary>
-        public int MaxUploadSeconds { get; set; }
-
-        /// <summary>是否所有设备都没设上传频率</summary>
-        public bool NoUploadConfigured { get; set; }
-
-        public int OnlineThreshold { get; set; }
-        public int SaveInterval { get; set; }
-        public int KeepRawDays { get; set; }
-        public int KeepMinuteDays { get; set; }
-        public int HistoryKeepDays { get; set; }
-
-        /// <summary>按当前配置估算的历史表占用（GB）</summary>
-        public decimal EstimatedGb { get; set; }
-
-        /// <summary>按当前配置估算的每天新增条数</summary>
-        public long RowsPerDay { get; set; }
-
-        /// <summary>问题项：有冲突，需要改</summary>
-        public List<ConfigCheckItem> Errors { get; set; }
-
-        /// <summary>提醒项：不冲突但值得注意</summary>
-        public List<ConfigCheckItem> Warnings { get; set; }
-
-        public ConfigHealthView()
-        {
-            Errors = new List<ConfigCheckItem>();
-            Warnings = new List<ConfigCheckItem>();
-        }
-    }
-
-    /// <summary>一条体检结论。</summary>
-    public class ConfigCheckItem
-    {
-        /// <summary>结论标题</summary>
-        public string Title { get; set; }
-
-        /// <summary>具体说明：哪里不对、怎么改</summary>
-        public string Detail { get; set; }
     }
 }

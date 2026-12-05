@@ -1,4 +1,4 @@
-@using Wsy.Web.Helper
+﻿@using Wsy.Web.Helper
 @{
     var menus = ViewBag.Menus as List<MenuNode> ?? new List<MenuNode>();
     var currentUser = ViewBag.CurrentUser as Wsy.Common.DtoModel.LoginUserContext;
@@ -22,23 +22,71 @@
         "DeviceType:Index",   // 设备型号
         "MonType:Index",      // 监测类型
         "Area:Index",         // 区域管理
-        "System:Users",       // 用户管理
+        // "System:Users" 已移出：用户是长列表，账户多了整页滚动会让表头滚走、翻到后面不知道哪列是什么。
+        // 改成 page-fixed-list（固定表头 + 内容区滚动）+ 每页 20 条分页，见 SystemController.Users。
         "System:Roles",       // 角色权限
-        "System:Company"      // 企业信息
+        "System:Company",     // 企业信息
+        // 系统概览：统计卡 + 数据规模 + 服务状态/运行环境 + 管理入口 + 登录日志，共 5 块。
+        // 用「整页固定」的话内容超视口会被裁掉（overflow:hidden），底部区块看不到，改成整页自然滚动。
+        "System:Index",
+        // 在线记录：总览 + 单设备概况 + 每日 + 明细四张卡，
+        // 用「整页固定、最后一张卡占满」的话前面几张会把明细挤没，改成整页自然滚动
+        "Online:Index"
     };
     if (System.Array.IndexOf(plainPages, controllerName + ":" + actionName) >= 0) { bodyClass = ""; }
+
+    // ---------- 面包屑：首页 / 分类 / 当前页 ----------
+    // 分类名从菜单树里反查：当前页找到所在的分类节点，就能拼出「监控中心 / 历史数据」这种路径。
+    // 不用 Linq 写 FirstOrDefault，视图中少一个 using 依赖，直接双层循环最省事。
+    string crumbGroup = "";
+    string crumbPage = "";
+    foreach (var node in menus)
+    {
+        if (node.Children.Count == 0)
+        {
+            if (node.IsActive) { crumbPage = node.Menu.MenuName; }
+            continue;
+        }
+
+        foreach (var child in node.Children)
+        {
+            if (child.IsActive)
+            {
+                crumbGroup = node.Menu.MenuName;
+                crumbPage = child.Menu.MenuName;
+            }
+        }
+
+        // 分类自己带页面且正好停在分类页上
+        if (string.IsNullOrEmpty(crumbPage) && node.IsActive) { crumbPage = node.Menu.MenuName; }
+    }
+    if (string.IsNullOrEmpty(crumbPage)) { crumbPage = title; }
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8" />
+    <!--
+      防闪白：深色主题要在样式表之前就把 data-theme 设上，
+      否则浏览器先按浅色渲染一帧，再被 JS 改成深色，会闪一下白。
+      这段必须内联在这里，不能挪进 site.js（那时已经晚了）。
+    -->
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('wsy-theme') === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) { /* 隐私模式下 localStorage 可能抛异常，忽略 */ }
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@title - @(company != null ? company.ShortName : "环境监测")</title>
     <link href="~/Content/lib/bootstrap.min.css" rel="stylesheet" />
     <link href="~/Content/lib/icons/bootstrap-icons.min.css" rel="stylesheet" />
     <link href="~/Content/css/site.css?v=@(System.IO.File.GetLastWriteTime(Server.MapPath("~/Content/css/site.css")).Ticks)" rel="stylesheet" />
 </head>
-<body class="@bodyClass">
+<body class="@bodyClass" data-page-title="@crumbPage" data-page-group="@crumbGroup">
     <div class="wsy-app">
         <!-- 左侧导航 -->
         <aside class="wsy-sidebar" id="sidebar">
@@ -57,26 +105,46 @@
             <nav class="wsy-nav">
                 @foreach (var node in menus)
                 {
+                    string nodeIcon = string.IsNullOrEmpty(node.Menu.Icon) ? "bi-dot" : node.Menu.Icon;
+
                     if (node.Children.Count == 0)
                     {
                         <a class="wsy-nav-item @(node.IsActive ? "active" : "")" href="@node.Menu.Url">
-                            <i class="bi @(string.IsNullOrEmpty(node.Menu.Icon) ? "bi-dot" : node.Menu.Icon)"></i>
+                            <i class="bi @nodeIcon"></i>
                             <span>@node.Menu.MenuName</span>
                         </a>
                     }
                     else
                     {
-                        <div class="wsy-nav-group">
-                            <div class="wsy-nav-title">
-                                <i class="bi @(string.IsNullOrEmpty(node.Menu.Icon) ? "bi-dot" : node.Menu.Icon)"></i>
-                                <span>@node.Menu.MenuName</span>
-                            </div>
-                            @foreach (var child in node.Children)
+                        @* 有子菜单的一级节点 = 导航分类（监控中心 / 设备与区域 / 系统设置）。
+                           分类自己通常没有页面，整行点击只做展开/收起；
+                           万一某个分类也配了 Url，就渲染成链接，点进去照样能展开。 *@
+                        <div class="wsy-nav-group @(node.IsActive ? "open" : "")" data-nav-key="@node.Menu.Id">
+                            @if (!string.IsNullOrEmpty(node.Menu.Url))
                             {
-                                <a class="wsy-nav-item sub @(child.IsActive ? "active" : "")" href="@child.Menu.Url">
-                                    <span>@child.Menu.MenuName</span>
+                                <a class="wsy-nav-item group-head @(node.IsActive ? "active" : "")" href="@node.Menu.Url">
+                                    <i class="bi @nodeIcon"></i>
+                                    <span>@node.Menu.MenuName</span>
+                                    <i class="bi bi-chevron-right wsy-nav-arrow"></i>
                                 </a>
                             }
+                            else
+                            {
+                                <button type="button" class="wsy-nav-item group-head wsy-nav-toggle">
+                                    <i class="bi @nodeIcon"></i>
+                                    <span>@node.Menu.MenuName</span>
+                                    <i class="bi bi-chevron-right wsy-nav-arrow"></i>
+                                </button>
+                            }
+                            <div class="wsy-nav-sub">
+                                @foreach (var child in node.Children)
+                                {
+                                    <a class="wsy-nav-item sub @(child.IsActive ? "active" : "")" href="@child.Menu.Url">
+                                        <i class="bi @(string.IsNullOrEmpty(child.Menu.Icon) ? "bi-dot" : child.Menu.Icon)"></i>
+                                        <span>@child.Menu.MenuName</span>
+                                    </a>
+                                }
+                            </div>
                         </div>
                     }
                 }
@@ -94,7 +162,16 @@
                     <button type="button" class="wsy-icon-btn" id="sidebarToggle" title="收起/展开菜单">
                         <i class="bi bi-list"></i>
                     </button>
-                    <h1 class="wsy-page-title">@title</h1>
+                    <nav class="wsy-crumb" aria-label="位置导航">
+                        <a href="/Home/Index">首页</a>
+                        @if (!string.IsNullOrEmpty(crumbGroup))
+                        {
+                            <i class="bi bi-chevron-right"></i>
+                            <span>@crumbGroup</span>
+                        }
+                        <i class="bi bi-chevron-right"></i>
+                        <span class="current">@crumbPage</span>
+                    </nav>
                 </div>
 
                 <div class="wsy-header-right">
@@ -105,6 +182,10 @@
                             <span class="wsy-badge">@(unhandled > 99 ? "99+" : unhandled.ToString())</span>
                         }
                     </a>
+
+                    <button class="wsy-icon-btn" type="button" id="themeToggle" title="切换深色 / 浅色">
+                        <i class="bi bi-moon-stars" id="themeIcon"></i>
+                    </button>
 
                     <div class="dropdown">
                         <button class="wsy-user-btn" type="button" data-bs-toggle="dropdown">
@@ -121,6 +202,20 @@
                 </div>
             </header>
 
+            <!-- 多页签：当前打开过的页面在这里排队，点一下切过去，× 关掉。
+                 内容由 site.js 按 sessionStorage 渲染，服务端不参与，切页不丢。 -->
+            <div class="wsy-tabs" id="wsyTabs">
+                <div class="wsy-tabs-scroll" id="wsyTabsScroll"></div>
+                <button type="button" class="wsy-tabs-more" id="wsyTabsMore" title="页签操作">
+                    <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                <div class="wsy-tabs-menu" id="wsyTabsMenu">
+                    <button type="button" data-act="close-current">关闭当前</button>
+                    <button type="button" data-act="close-others">关闭其他</button>
+                    <button type="button" data-act="close-all">全部关闭</button>
+                </div>
+            </div>
+
             <main class="wsy-content">
                 @RenderBody()
             </main>
@@ -130,7 +225,7 @@
     <div class="wsy-toast" id="wsyToast"></div>
 
     <script src="~/Content/lib/bootstrap.bundle.min.js"></script>
-    <script src="~/Content/js/site.js"></script>
+    <script src="~/Content/js/site.js?v=@(System.IO.File.GetLastWriteTime(Server.MapPath("~/Content/js/site.js")).Ticks)"></script>
     @RenderSection("scripts", required: false)
 </body>
 </html>

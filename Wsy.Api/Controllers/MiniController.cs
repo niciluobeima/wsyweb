@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wsy.Api.Models;
@@ -55,16 +55,116 @@ public class MiniController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// 自助注册 / 微信一键登录：没有账号就建一个，有就当成登录。
+    /// 内部人员自己上手用，不用管理员先建号。
+    /// </summary>
+    [HttpPost("register")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Register([FromBody] MiniRegisterRequest request)
+    {
+        if (request == null) return Ok(Fail("请求参数不正确"));
+
+        var result = await _mini.SelfRegisterAsync(request.Code, request.RealName);
+
+        return Ok(new
+        {
+            code = result.Success ? 0 : 401,
+            message = result.Message,
+            data = new
+            {
+                token = result.Token,
+                userId = result.UserId,
+                realName = result.RealName,
+                alertLevelId = result.AlertLevelId,
+                alertLevelName = result.AlertLevelName,
+                alertLevelSort = result.AlertLevelSort
+            }
+        });
+    }
+
+    #endregion
+
+    #region 手机号快捷验证登录
+
+    /// <summary>
+    /// 一线人员的主入口：微信手机号快捷验证。
+    /// 请求体 { loginCode, phoneCode }：loginCode 来自 wx.login，phoneCode 来自 getPhoneNumber 回调。
+    /// </summary>
+    [HttpPost("loginByPhone")]
+    [AllowAnonymous]
+    public async Task<IActionResult> LoginByPhone([FromBody] MiniPhoneLoginRequest request)
+    {
+        if (request == null) return Ok(Fail("请求参数不正确"));
+
+        var result = await _mini.LoginByPhoneAsync(request.LoginCode, request.PhoneCode);
+
+        return Ok(new
+        {
+            code = result.Success ? 0 : 401,
+            message = result.Message,
+            data = new
+            {
+                token = result.Token,
+                userId = result.UserId,
+                realName = result.RealName,
+                alertLevelId = result.AlertLevelId,
+                alertLevelName = result.AlertLevelName,
+                alertLevelSort = result.AlertLevelSort
+            }
+        });
+    }
+
+    /// <summary>
+    /// 绑定码登录：管理员生成 6 位码，工人小程序输码绑定微信。
+    /// 请求体 { loginCode, bindCode }。
+    /// </summary>
+    [HttpPost("loginByCode")]
+    [AllowAnonymous]
+    public async Task<IActionResult> LoginByCode([FromBody] MiniCodeLoginRequest request)
+    {
+        if (request == null) return Ok(Fail("请求参数不正确"));
+
+        var result = await _mini.LoginByCodeAsync(request.LoginCode, request.BindCode);
+
+        return Ok(new
+        {
+            code = result.Success ? 0 : 401,
+            message = result.Message,
+            data = new
+            {
+                token = result.Token,
+                userId = result.UserId,
+                realName = result.RealName,
+                alertLevelId = result.AlertLevelId,
+                alertLevelName = result.AlertLevelName,
+                alertLevelSort = result.AlertLevelSort
+            }
+        });
+    }
+
     #endregion
 
     #region 数据
 
     /// <summary>首页概览。</summary>
+    /// <summary>完善资料：补姓名和手机号（自助注册的号用）。</summary>
+    [HttpPost("profile")]
+    [Authorize]
+    public async Task<IActionResult> UpdateProfile([FromBody] MiniProfileRequest request)
+    {
+        if (request == null) return Ok(Fail("请求参数不正确"));
+
+        var (ok, message) = await _mini.UpdateProfileAsync(CurrentUserId, request.RealName, request.Phone);
+
+        return Ok(ok ? new { code = 0, message, data = (object)null } : Fail(message));
+    }
+
     [HttpGet("overview")]
     [Authorize]
     public async Task<IActionResult> Overview()
     {
-        var data = await _mini.GetOverviewAsync();
+        var data = await _mini.GetOverviewAsync(CurrentUserId);
         return Ok(Ok200(data));
     }
 
@@ -73,7 +173,7 @@ public class MiniController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Devices(string keyword, int? areaId)
     {
-        var data = await _mini.GetDevicesAsync(keyword, areaId);
+        var data = await _mini.GetDevicesAsync(keyword, areaId, CurrentUserId);
         return Ok(Ok200(data));
     }
 
@@ -82,7 +182,7 @@ public class MiniController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Device(int id)
     {
-        var data = await _mini.GetDeviceDetailAsync(id);
+        var data = await _mini.GetDeviceDetailAsync(id, CurrentUserId);
 
         if (data == null) return Ok(Fail("设备不存在"));
 
@@ -96,7 +196,7 @@ public class MiniController : ControllerBase
     {
         if (deviceId <= 0 || monTypeId <= 0) return Ok(Fail("请选择设备和指标"));
 
-        var data = await _mini.GetHistoryAsync(deviceId, monTypeId, beginTime, endTime);
+        var data = await _mini.GetHistoryAsync(deviceId, monTypeId, beginTime, endTime, CurrentUserId);
         return Ok(Ok200(data));
     }
 
@@ -104,12 +204,25 @@ public class MiniController : ControllerBase
 
     #region 报警
 
-    /// <summary>报警列表。status 不传表示全部。</summary>
+    /// <summary>报警列表。status 不传表示全部；deviceId 不传表示全部设备。</summary>
     [HttpGet("alarms")]
     [Authorize]
-    public async Task<IActionResult> Alarms(int? status, int pageIndex = 1, int pageSize = 20)
+    public async Task<IActionResult> Alarms(int? status, int pageIndex = 1, int pageSize = 20, int? deviceId = null)
     {
-        var data = await _mini.GetAlarmsAsync(status, pageIndex, pageSize);
+        var data = await _mini.GetAlarmsAsync(status, pageIndex, pageSize, CurrentUserId, deviceId);
+        return Ok(Ok200(data));
+    }
+
+    /// <summary>报警详情。订阅消息点进来时按 Id 展示那一条；看不到的设备按“不存在”返回。</summary>
+    [HttpGet("alarm/{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> AlarmDetail(int id)
+    {
+        if (id <= 0) return Ok(Fail("参数不正确"));
+
+        var data = await _mini.GetAlarmAsync(id, CurrentUserId);
+        if (data == null) return Ok(Fail("报警不存在，或没有查看权限"));
+
         return Ok(Ok200(data));
     }
 
@@ -163,14 +276,13 @@ public class MiniController : ControllerBase
     /// </summary>
     [HttpGet("config")]
     [AllowAnonymous]
-    public IActionResult Config()
+    public async Task<IActionResult> Config()
     {
-        var config = HttpContext.RequestServices.GetService<IConfiguration>();
-
+        // 配置来自「参数配置」界面（SYS_Config），读不到回落 appsettings
         return Ok(Ok200(new
         {
-            wechatConfigured = _weChat.IsConfigured,
-            subscribeTemplateId = config?["MiniProgram:SubscribeTemplateId"] ?? "",
+            wechatConfigured = await _weChat.IsConfiguredAsync(),
+            subscribeTemplateId = await _weChat.GetTemplateIdAsync(),
             pushEnabledByDefault = false
         }));
     }
